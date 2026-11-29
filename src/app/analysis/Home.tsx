@@ -382,7 +382,7 @@ export function Home({ user, view, folderParam, sealFor }: { user: Who; view: Ho
       <main className="lh-welcome">
         <div className="lh-k">Live Analysis</div>
         <h1 className="lh-h1">Show what the broadcast missed.</h1>
-        <p className="lh-lede">Add a game image or clip, design your analysis, share it with your username.</p>
+        <p className="lh-lede">Add a Game Image or Clip. Design your Analysis. Share it with your Username.</p>
         <div className="lh-drop" onClick={() => fileRef.current?.click()} role="button" tabIndex={0} onKeyDown={e => { if (e.key === "Enter") fileRef.current?.click() }}>
           <b>Drop a screenshot or a clip</b>
           <span>PNG, JPG or WebP · MP4, MOV or WebM up to 10 min · or paste with <kbd>⌘V</kbd></span>
