@@ -382,7 +382,7 @@ export function Home({ user, view, folderParam, sealFor }: { user: Who; view: Ho
       <main className="lh-welcome">
         <div className="lh-k">Live Analysis</div>
         <h1 className="lh-h1">Show what the broadcast missed.</h1>
-        <p className="lh-lede">Bring in a still or a clip from the match, mark the shape and render it with your name on it.</p>
+        <p className="lh-lede"><span style={{ whiteSpace: "nowrap" }}>Share an image or clip from a game.</span> <span style={{ whiteSpace: "nowrap" }}>Design your analysis.</span><br />Share your work with your username on it.</p>
         <div className="lh-drop" onClick={() => fileRef.current?.click()} role="button" tabIndex={0} onKeyDown={e => { if (e.key === "Enter") fileRef.current?.click() }}>
           <b>Drop a screenshot or a clip</b>
           <span>PNG, JPG or WebP · MP4, MOV or WebM up to 10 min · or paste with <kbd>⌘V</kbd></span>
@@ -714,7 +714,7 @@ const HOME_CSS = `
   .lh-welcome { overflow-y: auto; padding: 32px 40px; min-width: 0; }
   .lh-new.noguide .lh-welcome { max-width: 1100px; }
   .lh-h1 { font: 800 clamp(34px, 3.4vw, 50px)/1 'Barlow Condensed', sans-serif; text-transform: uppercase; margin: 4px 0 10px; }
-  .lh-lede { color: #b9bcc4; font-size: 16px; line-height: 1.5; max-width: 620px; margin: 0 0 22px; }
+  .lh-lede { color: #ffffff; font-size: 16px; line-height: 1.5; max-width: 640px; text-wrap: wrap !important; margin: 0 0 22px; }
   .lh-drop { height: 250px; border: 2px dashed rgba(215,255,60,.45); border-radius: 18px; background: rgba(215,255,60,.04); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; cursor: pointer; text-align: center; padding: 0 20px; }
   .lh-drop:hover, .lh-drop:focus-visible { background: rgba(215,255,60,.08); outline: none; border-color: #d7ff3c; }
   .lh-drop b { font: 800 30px 'Barlow Condensed', sans-serif; letter-spacing: .02em; text-transform: uppercase; }
