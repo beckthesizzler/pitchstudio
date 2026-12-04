@@ -20,6 +20,7 @@ export type OwnStartProps = {
   onStart: (r: Report, how: string) => void
   onShot: (r: Report, slotId: string, item: Extract<LibItem, { type: "shot" }>) => void // the page, then the freeze-frame goes into its photo spot
   onNotes: () => void; onMine: () => void
+  part?: "all" | "ways" // ways: only the "Or start from" row (A match, in Report and Design)
 }
 
 /** The page for a board: your layout's first pitch becomes the board, as large as fits where the pitch was */
@@ -66,7 +67,7 @@ export function OwnStart(P: OwnStartProps) {
 
   const view = (r: Report) => <ReportView report={r} brand={P.brand} handle={P.handle} logo={P.logo} media={{}} editing />
   return (
-    <section className="ow" aria-labelledby="ow-h">
+    <section className={`ow${P.part === "ways" ? " ow-bare" : ""}`} aria-labelledby={P.part === "ways" ? undefined : "ow-h"} aria-label={P.part === "ways" ? "Or start from" : undefined}>
       <style>{`
         .ow { position: relative; margin-top: 22px; border: 1.5px solid ${ACCENT_SOLID}; border-radius: 20px; background: ${SURFACE_1}; padding: 24px 26px 22px; max-width: 1240px; }
         .ow-hd { display: flex; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
@@ -91,6 +92,7 @@ export function OwnStart(P: OwnStartProps) {
         .ow-th { display: block; height: 100%; max-width: 100%; border-radius: 4px; overflow: hidden; background: ${SURFACE_BASE}; box-shadow: 0 6px 14px -8px rgba(0,0,0,.8); }
         .ow-th svg { display: block; width: 100%; height: 100%; }
         .ow-ways { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
+        .ow.ow-bare { border: none; background: none; padding: 0; margin: 0; max-width: none; } .ow-bare .ow-ways { margin-top: 0; }
         .ow-ways > span { font: 600 12px ${MONO}; letter-spacing: .16em; text-transform: uppercase; color: ${TEXT_MUTED}; margin-right: 4px; }
         .ow-chip { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid ${DS_BORDER_STRONG}; background: ${SURFACE_2}; color: ${TEXT_PRIMARY}; font: 600 13.5px 'Inter', sans-serif; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
         .ow-chip:hover { border-color: ${ACCENT_SOLID}; }
@@ -106,7 +108,7 @@ export function OwnStart(P: OwnStartProps) {
         @media (max-width: 1000px) { .ow-steps { grid-template-columns: 1fr; } }
         @media (max-width: 700px) { .ow { padding: 18px 14px; } .ow h2 { font-size: 36px; } .ow-go { margin-left: 0; width: 100%; justify-content: center; } }
       `}</style>
-      <div className="ow-hd">
+      {P.part !== "ways" && <><div className="ow-hd">
         <div>
           <span className="ow-k">Your report, your way</span>
           <h2 id="ow-h">Create your own</h2>
@@ -132,6 +134,7 @@ export function OwnStart(P: OwnStartProps) {
                 style={{ padding: 6 }}><span className="ow-thw"><span className="ow-th" style={{ aspectRatio: `${W} / ${H}`, background: pg.paper ?? (pg.mode === "night" ? "#111317" : "#f4f1ea") }}><Near>{view(lookPages[l.id])}</Near></span></span>{l.name}</button> })}
           </div></div>
       </div>
+      </>}
       <div className="ow-ways">
         <span>Or start from</span>
         <button className="ow-chip" onClick={P.onNotes}><Type size={15} /> Paste your notes</button>

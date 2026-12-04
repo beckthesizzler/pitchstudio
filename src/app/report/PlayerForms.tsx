@@ -14,7 +14,7 @@ export type PlayerCtx = {
   lastPic: (name: string) => Pic | null // "Use your last photo of …"
   usePic: (pic: Pic) => void // makes sure an earlier photo's picture is downloaded
   hints: Hint[]
-  stats: (name: string, grade?: string) => MyStats // WATCHED, REPORTS and the score, counted from your reports
+  stats: (name: string, grade?: string, selfCounts?: boolean) => MyStats // WATCHED, REPORTS and the score, counted from your reports
   fromReport: (name: string) => Partial<CardFill> | null // the back of a card, from your latest Player Report on him
   scoreName: (name: string) => void // a renamed score becomes your default
   watched: (name: string) => PlayerFill["matches"]
@@ -114,7 +114,7 @@ export function playerSteps(fill: CardFill | TopFill | VsFill | PlayerFill, set:
       const f = fill, put = (p: Partial<TopFill>, live = true) => set({ ...f, ...p }, live)
       const setP = (i: number, p: PlayerInfo, live = true) => {
         const renamed = p.name !== f.players[i].name
-        put({ players: f.players.map((x, j) => (j === i ? p : x)), ...(renamed && f.n === 5 ? { mine: f.mine.map((m, j) => (j === i ? ctx.stats(p.name, m.grade) : m)) } : {}) }, live)
+        put({ players: f.players.map((x, j) => (j === i ? p : x)), ...(renamed && f.n === 5 ? { mine: f.mine.map((m, j) => (j === i ? ctx.stats(p.name, m.grade, false) : m)) } : {}) }, live)
       }
       return [
         { id: "ttitle", name: "Title", ask: "What's the list?", fields: ["title", "kicker"], sum: f.title, body: <>{lockNote("ttitle")}

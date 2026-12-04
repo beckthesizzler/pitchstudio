@@ -23,7 +23,7 @@ export type TemplateId = "game" | "report" | "formation" | "journal" | "blank" |
 export const TEMPLATES: { id: TemplateId; name: string; note: string; more?: boolean }[] = [
   { id: "game", name: "Game Report", note: "The whole match on one card: the idea, the moments, a balance rating people argue about" },
   { id: "report", name: "Micro Breakdown", note: "One idea up close on warm paper: the pitch, the numbers and a photo" },
-  { id: "formation", name: "Formation Change", note: "Your eleven in two shapes side by side, with who does what" },
+  { id: "formation", name: "Formations", note: "Up to four of your XIs side by side" },
   { id: "journal", name: "Matchday Journal", note: "A notebook spread: before kick-off on the left, the match on the right" },
   { id: "blank", name: "Your own", note: "An empty page and a headline. Add a pitch, stats, photos, anything" },
   { id: "breakdown", name: "The Breakdown", note: "One key idea in two small pitches side by side", more: true },
@@ -129,7 +129,7 @@ function formationReport(handle: string): Report {
     lab(x + 40, 1562, 300, label, 19, { color: "ink" }),
   ]
   const blocks: Block[] = [
-    slotted({ id: newId(), kind: "series", x: 110, y: 96, w: 1380, size: 21, color: "a", text: `${handle ? "@" + handle : "@HANDLE"} · FORMATION CHANGE · Nº {n}` }, "series"),
+    slotted({ id: newId(), kind: "series", x: 110, y: 96, w: 1380, size: 21, color: "a", text: `${handle ? "@" + handle : "@HANDLE"} · FORMATIONS · Nº {n}` }, "series"),
     slotted({ ...(text(110, 140, 1380, "", "title", 160, "left", "ink") as TextBlock), fit: true }, "title"),
     slotted(lab(110, 318, 1380, "", 22, { color: "a" }), "shapes"),
     slotted(lab(110, 416, 670, "", 26, { color: "ink", align: "center" }), "labelA"),
@@ -140,6 +140,39 @@ function formationReport(handle: string): Report {
   ]
   return applyFill({ v: 2, format: "4:5", mode: "night", paper: "#0f1f3d", story: null, glow: false, seal: "br", blocks, palette: pal, stripe: false, roles, actions: null, issue: null, paperStyle: "plain", fill: null }, SAMPLE_FORMATION, false)
 }
+/** Formations with 2, 3 or 4 XIs: side by side, in a row, or in a 2 × 2 grid. The pitches and their name lines are added,
+ *  removed and laid out again; everything else stays where it is. */
+export function setXIs(r: Report, n: 2 | 3 | 4): Report {
+  const k = SIZES_W(r) / 1600
+  const pitches = ["pitchA", "pitchB", "pitchC", "pitchD"], labels = ["labelA", "labelB", "labelC", "labelD"]
+  const first = r.blocks.find(b => b.slot === "pitchA" && b.kind === "pitch") as PitchBlock | undefined
+  const lab0 = r.blocks.find(b => b.slot === "labelA" && b.kind === "text") as TextBlock | undefined
+  if (!first || !lab0) return r
+  // where each XI goes: [x, y, w] of its pitch, in the 1600-wide page's numbers
+  const top = lab0.y / k
+  const spots: [number, number, number][] = n === 2 ? [[110, top + 54, 670], [820, top + 54, 670]]
+    : n === 3 ? [[110, top + 54, 440], [580, top + 54, 440], [1050, top + 54, 440]]
+    : [[205, top + 54, 390], [1005, top + 54, 390], [205, top + 54 + 390 * 105 / 68 + 84, 390], [1005, top + 54 + 390 * 105 / 68 + 84, 390]]
+  let blocks = r.blocks.filter(b => !(b.slot && (pitches.indexOf(b.slot) >= n || labels.indexOf(b.slot) >= n)))
+  for (let i = 0; i < n; i++) {
+    const [x, y, w] = spots[i]
+    const pi = blocks.findIndex(b => b.slot === pitches[i]), li = blocks.findIndex(b => b.slot === labels[i])
+    const pb: Block = pi >= 0 ? { ...(blocks[pi] as PitchBlock), x: x * k, y: y * k, w: w * k } : { ...first, id: newId(), slot: pitches[i], locked: false, x: x * k, y: y * k, w: w * k, marks: first.marks.map(m => ({ ...m, id: newId() })) }
+    const lb: Block = li >= 0 ? { ...(blocks[li] as TextBlock), x: x * k, y: (y - 54) * k, w: w * k } : { ...lab0, id: newId(), slot: labels[i], locked: false, x: x * k, y: (y - 54) * k, w: w * k }
+    if (pi >= 0) blocks[pi] = pb; else blocks = [...blocks, pb]
+    const li2 = blocks.findIndex(b => b.slot === labels[i])
+    if (li2 >= 0) blocks[li2] = lb; else blocks = [...blocks, lb]
+  }
+  // the key and the note move under the lowest pitch
+  const bottom = Math.max(...blocks.filter(b => b.kind === "pitch").map(b => { const B = blockBox(b); return B.y + B.h }))
+  const keyY = Math.max(1560 * k, bottom + 40 * k)
+  blocks = blocks.map(b => (b.kind === "shape" && b.shape === "circle" && b.w < 40 * k ? { ...b, y: keyY } : b.kind === "text" && !b.slot && b.style === "label" && Math.abs(b.y - 1562 * k) < 200 * k ? { ...b, y: keyY + 2 * k } : b))
+  const f = r.fill?.template === "formation" ? r.fill : null
+  const more = f ? Array.from({ length: n - 2 }, (_, i) => f.more?.[i] || "4-4-2") : []
+  const fill = f ? { ...f, more, names: (f.names ?? []).slice(0, n) } : r.fill
+  return fill ? applyFill({ ...r, blocks }, fill, false) : { ...r, blocks }
+}
+const SIZES_W = (r: Report) => (r.format === "9:16" ? 1125 : 1600)
 
 /* ── Matchday Journal: a notebook spread, written by hand. Anything not known stays "____". ── */
 const INK = { blue: "#1f3e8c", red: "#b3261e", green: "#2e7d32", claret: "#6e1e3a", black: "#1a1916" }

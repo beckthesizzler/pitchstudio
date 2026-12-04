@@ -8,13 +8,14 @@ import { scoreShort } from "./pfill"
 
 export type Saved = { id: string; title: string; updated_at: string; r: Report }
 
-/** One name is the other, or one is the other's last word ("Yamal" and "Lamine Yamal") */
+/** One name is the other, ignoring case and accents, or a one-word name is the other's first or last word
+ *  ("Yamal" and "Lamine Yamal", "Fermín" and "Fermin Lopez", as names are written on a pitch) */
 export function sameName(a: string, b: string) {
-  const x = norm(a), y = norm(b)
+  const x = norm(a).replace(/\s+/g, " "), y = norm(b).replace(/\s+/g, " ")
   if (!x || !y) return false
   if (x === y) return true
-  const lx = x.split(/\s+/).pop()!, ly = y.split(/\s+/).pop()!
-  return (x === ly && x.length > 2) || (y === lx && y.length > 2)
+  const one = (w: string, full: string) => { const ws = full.split(" "); return !w.includes(" ") && w.length > 2 && ws.length > 1 && (ws[0] === w || ws[ws.length - 1] === w) }
+  return one(x, y) || one(y, x)
 }
 /** The players a report is about */
 export function playersIn(f: Fill | null | undefined): PlayerInfo[] {
@@ -42,10 +43,10 @@ export const latestPlayerReport = (name: string, saved: Saved[], except = "") =>
   saved.filter(s => s.id !== except && s.r.fill?.template === "player" && sameName(s.r.fill.p.name, name)).sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null
 
 /** WATCHED, REPORTS and the score (or the grade, typed) for a player, from the creator's own reports. self: the report being made counts as one */
-export function myStats(name: string, saved: Saved[], self: string, grade = ""): MyStats {
+export function myStats(name: string, saved: Saved[], self: string, grade = "", selfCounts = true): MyStats {
   if (!name.trim()) return { watched: "", reports: "", score: "", scoreName: "", grade }
   const watched = badgesFor(name, saved).length
-  const about = saved.filter(s => s.id !== self && !s.r.binnedAt && ["player", "card", "vs"].includes(s.r.fill?.template ?? "") && playersIn(s.r.fill).some(p => sameName(p.name, name))).length + 1
+  const about = saved.filter(s => s.id !== self && !s.r.binnedAt && ["player", "card", "vs"].includes(s.r.fill?.template ?? "") && playersIn(s.r.fill).some(p => sameName(p.name, name))).length + (selfCounts ? 1 : 0)
   const pr = latestPlayerReport(name, saved, self), f = pr?.r.fill?.template === "player" ? pr.r.fill : null
   const total = f ? pillarTotal(f.pillars) : 0
   return { watched: String(watched), reports: String(about), score: total ? String(total) : "", scoreName: f ? scoreShort(f.scoreName) : "", grade }
@@ -71,10 +72,9 @@ export function lastPic(name: string, saved: Saved[], except = ""): Pic | null {
 
 /* ── names to suggest: your saved squads, then your club's real squad, then names you've typed before ── */
 export type Hint = { name: string; num: string; club: string; pos: string }
-type SquadMan = { n: string; num?: number | null; pos?: string | null }
+type SquadMan = { n: string; f?: string; num?: number | null; pos?: string | null }
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 -]/g, " ").replace(/\s+/g, " ").trim()
 const title = (t: string) => t.toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase())
-const POS: Record<string, string> = { Goalkeeper: "Goalkeeper", Defence: "Defender", Midfield: "Midfielder", Offence: "Forward" }
 export async function playerHints(club: string): Promise<Hint[]> {
   const out: Hint[] = [], keys = new Set<string>()
   const add = (h: Hint) => { const k = plain(h.name); if (k && !keys.has(k)) { keys.add(k); out.push(h) } }
@@ -87,7 +87,8 @@ export async function playerHints(club: string): Promise<Hint[]> {
   if (q.length >= 3) try {
     const { data } = await (supabase as any).from("squad_cache").select("name, search, squad").ilike("search", `%${q}%`).limit(4)
     const row = ((data ?? []) as { name: string; squad: SquadMan[] }[]).find(r => Array.isArray(r.squad) && r.squad.length)
-    for (const m of row?.squad ?? []) add({ name: title(m.n), num: m.num ? String(m.num) : "", club: club, pos: POS[m.pos ?? ""] ?? "" })
+    const clubName = title(club.replace(/^(fc|cf)\s+|\s+(fc|cf)$/gi, ""))
+    for (const m of row?.squad ?? []) add({ name: m.f && m.f.length <= 40 ? m.f : m.n, num: m.num ? String(m.num) : "", club: clubName, pos: (m.pos ?? "").replace(/-/g, " ") })
   } catch { /* the squads aren't kept yet */ }
   try {
     const names = JSON.parse(localStorage.getItem("ps-recent-names") || "[]")

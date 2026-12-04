@@ -93,7 +93,7 @@ export async function loadLibrary(userId: string, say: (t: string) => void): Pro
 /** The blocks you can add, each drawn small so you see what it is before you add it */
 const PAPER = "#f1eee6", INK = "#1b1a17", LINE = "#b9b4a8", RED = "#a50044"
 const bar = (w: string, c = LINE, h = 5) => <i style={{ display: "block", width: w, height: h, borderRadius: 1, background: c }} />
-export const ADD_CARDS: { kind: string; name: string; note: string; pic: ReactNode }[] = [
+export const ADD_CARDS: { kind: string; name: string; note: string; pic: ReactNode; match?: boolean }[] = [
   { kind: "title", name: "Headline", note: "Big words on top", pic: <>{bar("82%", RED, 11)}{bar("55%")}</> },
   { kind: "text", name: "Text", note: "A paragraph", pic: <>{bar("100%")}{bar("100%")}{bar("70%")}</> },
   { kind: "pitch", name: "Pitch", note: "Players and passes", pic: <span className="pp"><i /><i /></span> },
@@ -104,6 +104,8 @@ export const ADD_CARDS: { kind: string; name: string; note: string; pic: ReactNo
   { kind: "timeline", name: "Timeline", note: "How it turned", pic: <><span className="tl"><i style={{ flex: 1, background: RED }} /><i style={{ flex: 2 }} /><i style={{ flex: 1, background: RED }} /></span>{bar("50%")}</> },
   { kind: "dial", name: "Balance dial", note: "Chaos to control", pic: <svg width="58" height="30" viewBox="0 0 60 32" aria-hidden="true"><path d="M6 29 A24 24 0 0 1 54 29" stroke={LINE} strokeWidth="5" fill="none" /><path d="M6 29 A24 24 0 0 1 40 8" stroke={RED} strokeWidth="5" fill="none" /></svg> },
   { kind: "series", name: "Series line", note: "Issue, handle", pic: <>{bar("70%", INK, 4)}{bar("40%")}</> },
+  { kind: "chips", name: "Shape chips", note: "3 first line + 1 pivot", match: true, pic: <span style={{ display: "flex", gap: 3, alignItems: "center", fontSize: 10, fontWeight: 700 }}><i style={{ width: 18, height: 10, borderRadius: 5, border: `1.5px solid ${INK}` }} />+<i style={{ width: 14, height: 10, borderRadius: 5, border: `1.5px solid ${INK}` }} />+<i style={{ width: 18, height: 10, borderRadius: 5, border: `1.5px solid ${INK}` }} /></span> },
+  { kind: "did", name: "What it did", note: "Steps joined by arrows", match: true, pic: <span style={{ display: "flex", width: "100%", gap: 3, alignItems: "center", fontSize: 11, fontWeight: 800, color: RED }}>{bar("22%")}→{bar("22%")}→{bar("22%")}</span> },
 ]
 
 export function Side({ userId, report, selId, brand, onSelect, onAdd, onAddKind, say }: {
@@ -180,7 +182,7 @@ export function Side({ userId, report, selId, brand, onSelect, onAdd, onAddKind,
         <div className="sd-scroll" role="tabpanel" aria-label="Add">
           <p className="sd-k">{report.stack ? "Drag onto the page, or click" : "Drag onto the page, or click to add"}</p>
           <div className="sd-adds">
-            {ADD_CARDS.map(c => (
+            {ADD_CARDS.filter(c => !c.match || !["card", "top", "vs", "player"].includes(report.fill?.template ?? "")).map(c => (
               <button key={c.kind} className="sd-add" data-add={c.kind} draggable title={`${c.name}: drag it onto the page, or click to add it`}
                 onDragStart={e => { e.dataTransfer.setData(ADD_DRAG + c.kind, c.kind); e.dataTransfer.effectAllowed = "copy" }}
                 onClick={() => onAddKind?.(c.kind)}>

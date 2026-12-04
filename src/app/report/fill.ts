@@ -90,10 +90,13 @@ function formationWriters(f: FormationFill, r: Report): Record<string, Writer> {
   const names = f.lineup.map((n, i) => (n.trim() && f.alt[i]?.trim() ? `${n.trim()} / ${f.alt[i].trim()}` : n.trim()))
   const roleOf = (name: string) => { const id = f.roles[name.split(" / ")[0]] ?? null; return id && roles.has(id) ? id : null }
   return {
-    title: text(f.title), shapes: text(`${f.shapeA} → ${f.shapeB}`), note: text(f.note),
+    title: text(f.title), shapes: text([f.shapeA, f.shapeB, ...(f.more ?? [])].join(" → ")), note: text(f.note),
     pitchA: b => (b.kind === "pitch" ? fillTeam(b, f.shapeA, names, roleOf, "") : b),
     pitchB: b => (b.kind === "pitch" ? fillTeam(b, f.shapeB, names, roleOf, "") : b),
-    labelA: text(f.shapeA), labelB: text(f.shapeB),
+    pitchC: b => (b.kind === "pitch" && f.more?.[0] ? fillTeam(b, f.more[0], names, roleOf, "") : b),
+    pitchD: b => (b.kind === "pitch" && f.more?.[1] ? fillTeam(b, f.more[1], names, roleOf, "") : b),
+    labelA: text(f.names?.[0]?.trim() || f.shapeA), labelB: text(f.names?.[1]?.trim() || f.shapeB),
+    labelC: text(f.names?.[2]?.trim() || f.more?.[0] || ""), labelD: text(f.names?.[3]?.trim() || f.more?.[1] || ""),
   }
 }
 function journalWriters(f: JournalFill): Record<string, Writer> {
@@ -164,7 +167,7 @@ export function lockEdited(after: Report, before: Report): Report {
 /** The slot blocks of each form section: a section shows "Edited in Design" when one of them is locked */
 export const SECTION_SLOTS: Record<string, string[]> = {
   match: ["meta", "score"], headline: ["headline"], state: ["timeline"], shape: ["pitch"], idea: ["idea"], situations: ["idea", "pitch"], balance: ["dial"], report: ["report"],
-  ftitle: ["title"], fshapes: ["shapes", "pitchA", "pitchB", "labelA", "labelB"], fnames: ["pitchA", "pitchB"], fnote: ["note"],
+  ftitle: ["title"], fshapes: ["shapes", "pitchA", "pitchB", "pitchC", "pitchD", "labelA", "labelB", "labelC", "labelD"], fnames: ["pitchA", "pitchB", "pitchC", "pitchD"], fnote: ["note"],
   jbefore: ["home", "away", "meta", "date", "r1", "r2", "r3", "r4", "r5"], jxi: ["xi", "xilabel"], jdanger: ["danger", "watching"], jscore: ["shome", "score", "saway", "goals", "subs"],
   jcards: ["yellows", "reds", "numbers", "officials"], jverdict: ["pod", "dial", "verdict"],
   ...PLAYER_SECTION_SLOTS,

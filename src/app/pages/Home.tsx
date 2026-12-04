@@ -52,7 +52,7 @@ export default function HomePage() {
         supabase.from("profiles").select("display_name, handle, brand").eq("id", u.id).maybeSingle(),
         supabase.from("boards").select("id, title, updated_at").eq("user_id", u.id).order("updated_at", { ascending: false }).limit(1),
         (supabase as any).from("analysis_items").select("id, kind, title, updated_at, head:data->notes->>head").is("deleted_at", null).eq("user_id", u.id).order("updated_at", { ascending: false }).limit(1),
-        supabase.from("reports").select("id, title, updated_at").eq("user_id", u.id).order("updated_at", { ascending: false }).limit(1),
+        supabase.from("reports").select("id, title, updated_at").eq("user_id", u.id).is("data->>binnedAt", null).order("updated_at", { ascending: false }).limit(1),
       ])
       if (off) return
       // new members make their card first, unless they chose to do it later this visit
@@ -94,7 +94,7 @@ export default function HomePage() {
       desc: lastA ? `Continue: ${lastA.title} · ${relTime(lastA.updated_at)}` : "Freeze, mark and render match shots and clips",
       run: () => navigate(lastA ? `/analysis?item=${lastA.id}` : "/analysis"),
       extra: lastA ? { label: "New", run: () => navigate("/analysis") } : undefined },
-    { id: "report", name: "Match Report", icon: <FileText size={20} />,
+    { id: "report", name: "Report and Design", icon: <FileText size={20} />,
       desc: lastR ? `Pick a template, or continue: ${lastR.title} · ${relTime(lastR.updated_at)}` : "Pick a template: your story, your colour, your seal",
       run: () => navigate("/report"), // always the templates first; your last report is one tap away
       extra: lastR ? { label: "Continue", run: () => navigate(`/report?open=${lastR.id}`) } : undefined },

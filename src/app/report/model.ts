@@ -119,7 +119,8 @@ export type Report = { v: 2; format: RFormat; mode: RMode; paper: string | null;
   backdrop?: "studio" | null // the dark studio light behind the card templates
   other?: Block[] | null; page?: 0 | 1 // a two-page piece (Player Report, Player Card): the other page's blocks, and which page blocks is
   binnedAt?: string | null // in the Bin since (ISO date)
-  sealSize?: number } // the seal's size (1: as it always was; the card and player templates use a bigger one)
+  sealSize?: number // the seal's size (1: as it always was; the card and player templates use a bigger one)
+  tpl?: string } // the template it started from (game, card, top5, own:…), for its name in your studio
 export const LOOK_IDS = ["night", "paper", "club", "journal", "poster", "mono"] as const
 export type LookId = (typeof LOOK_IDS)[number]
 
@@ -128,7 +129,8 @@ export const SHAPES4 = ["4-2-3-1", "4-3-3", "4-4-2", "3-5-2"] as const
 export type GameFill = { template: "game"; home: string; away: string; score: string; meta: string; headline: string; shape: (typeof SHAPES4)[number]
   lineup: string[]; keys: string[]; pod: string; podWhy: string; onball: string; offball: string; pattern: string; situations: { tag: string; text: string }[]
   events: TLEvent[]; dial: number; dialWhy: string; report: string }
-export type FormationFill = { template: "formation"; title: string; shapeA: string; shapeB: string; lineup: string[]; alt: string[]; roles: Record<string, string>; note: string }
+export type FormationFill = { template: "formation"; title: string; shapeA: string; shapeB: string; lineup: string[]; alt: string[]; roles: Record<string, string>; note: string
+  more?: string[]; names?: string[] } // more: the shapes of XI 3 and 4. names: each XI's name line ("4-3-3 IN POSSESSION"; empty: its shape)
 export type JournalFill = { template: "journal"; home: string; away: string; date: string; meta: string; last5: string[]; shape: string
   xi: { no: string; name: string; pos: string }[]; bench: string; danger: { name: string; note: string }[]; watching: string[]
   score: string; goals: string[]; subs: string[]; yellows: string; reds: string; numbers: string[]; officials: string; pod: string; dial: number; verdict: string[] }
@@ -234,7 +236,7 @@ export const EXAMPLE_PIC = /^\/examples\/report\/[a-z0-9-]{1,40}\.(png|jpg)$/
 const readPic = (v: any, userId: string): Pic => (v && typeof v === "object" && (v.src === "" || mediaOk(v.src, userId))
   ? { src: v.src, cut: v.cut === true, nw: num(v.nw, 1, 10000, 1), nh: num(v.nh, 1, 10000, 1), px: num(v.px, -2, 2, 0), py: num(v.py, -2, 2, 0), pz: num(v.pz, 0.3, 4, 1) } : NO_PIC)
 const readPal = (v: any): ClubPalette | null => { const a = hex(v?.a), b = hex(v?.b), c = hex(v?.c); return a && b && c ? { a, b, c } : null }
-const readStats = (v: unknown, max: number) => list(v, max, (q: any) => (q && typeof q === "object" ? { label: str(q.label, 16), value: str(q.value, 8) } : null))
+const readStats = (v: unknown, max: number, len = 8) => list(v, max, (q: any) => (q && typeof q === "object" ? { label: str(q.label, 16), value: str(q.value, len) } : null))
 const readPillars = (v: unknown) => list(v, 5, (q: any) => (q && typeof q === "object" ? { name: str(q.name, 24), v: Math.round(num(q.v, 0, 10, 0)) } : null))
 
 function readBlock(b: any, userId: string, W: number, H: number): Block | null {
@@ -287,7 +289,7 @@ function readBody(b: any, userId: string, W: number, H: number): Block | null {
       name: str(b.name, 40), sub: str(b.sub, 60), season: str(b.season, 24), mark: str(b.mark, 12), label: str(b.label, 24), stats: readStats(b.stats, 3), pal: readPal(b.pal), pic: readPic(b.pic, userId),
       caseFor: str(b.caseFor, 24), pillars: readPillars(b.pillars), scoreName: str(b.scoreName, 20), chip: str(b.chip, 24), closest: strs(b.closest, 3, 24), verdict: str(b.verdict, 32) }
     case "frame": return { id: id(b.id), kind: "frame", x, y, w, h: num(b.h, 20, 4 * H, 700), pal: readPal(b.pal), pic: readPic(b.pic, userId) }
-    case "facts": return { id: id(b.id), kind: "facts", x, y, w, s, label: str(b.label, 20), name: str(b.name, 40), grid: readStats(b.grid, 4), foot: b.foot === null ? null : Math.round(num(b.foot, 0, 100, 50)) }
+    case "facts": return { id: id(b.id), kind: "facts", x, y, w, s, label: str(b.label, 20), name: str(b.name, 40), grid: readStats(b.grid, 4, 30), foot: b.foot === null ? null : Math.round(num(b.foot, 0, 100, 50)) }
     case "verdict": return { id: id(b.id), kind: "verdict", x, y, w, s, label: str(b.label, 20), text: str(b.text, 32) }
     case "pillars": return { id: id(b.id), kind: "pillars", x, y, w, s, head: str(b.head, 40), pillars: readPillars(b.pillars), scoreName: str(b.scoreName, 20), list: b.list !== false }
     case "archetype": return { id: id(b.id), kind: "archetype", x, y, w, s, head: str(b.head, 40), chip: str(b.chip, 24), closest: strs(b.closest, 3, 24) }
@@ -316,7 +318,8 @@ export function readFill(f: any, uid = ""): Fill | null {
   if (f.template === "formation") {
     const roles: Record<string, string> = {}
     if (f.roles && typeof f.roles === "object") for (const [k, v] of Object.entries(f.roles).slice(0, 40)) if (typeof v === "string") roles[k.slice(0, 32)] = v.slice(0, 40)
-    return { template: "formation", title: str(f.title, 60), shapeA: str(f.shapeA, 12) || "4-3-3", shapeB: str(f.shapeB, 12) || "3-4-3", lineup: lineup11(f.lineup), alt: lineup11(f.alt), roles, note: str(f.note, 160) }
+    return { template: "formation", title: str(f.title, 60), shapeA: str(f.shapeA, 12) || "4-3-3", shapeB: str(f.shapeB, 12) || "3-4-3", lineup: lineup11(f.lineup), alt: lineup11(f.alt), roles, note: str(f.note, 160),
+      more: strs(f.more, 2, 12).map(x => x || "4-4-2"), names: strs(f.names, 4, 32) }
   }
   if (f.template === "journal") {
     const five = strs(f.last5, 5, 1).map(x => (["W", "D", "L"].includes(x) ? x : "")); while (five.length < 5) five.push("")
@@ -355,6 +358,7 @@ export function readReport(raw: unknown, userId: string): Report {
     paperStyle: one(r.paperStyle, ["plain", "dotted", "lined"] as const, "plain"), fill: readFill(r.fill, userId),
     ...(r.halves === true ? { halves: true } : {}), ...(r.backdrop === "studio" ? { backdrop: "studio" as const } : {}),
     ...(Array.isArray(r.other) ? { other: r.other.slice(0, MAX_BLOCKS).map((b: unknown) => readBlock(b, userId, W, H)).filter(Boolean) as Block[], page: r.page === 1 ? 1 as const : 0 as const } : {}),
+    ...(typeof r.tpl === "string" && r.tpl ? { tpl: r.tpl.slice(0, 40) } : {}),
     ...(typeof r.sealSize === "number" && r.sealSize > 1 ? { sealSize: num(r.sealSize, 1, 3, 1) } : {}),
     ...(typeof r.binnedAt === "string" && !Number.isNaN(Date.parse(r.binnedAt)) ? { binnedAt: new Date(r.binnedAt).toISOString() } : {}),
     ...(r.stack === true ? { stack: true } : {}), ...((LOOK_IDS as readonly string[]).includes(r.look) ? { look: r.look as LookId } : {}) }

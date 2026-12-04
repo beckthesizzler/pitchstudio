@@ -27,7 +27,7 @@ const KIND_ICON: Record<Kind, React.ReactNode> = { board: <LayoutDashboard size=
 const MAKE = [
   { name: "Tactics board", what: "Players, moves and steps", href: "/board", icon: <LayoutDashboard size={16} /> },
   { name: "Live analysis", what: "Freeze a moment and draw", href: "/analysis", icon: <ImageIcon size={16} /> },
-  { name: "Match report", what: "The game on one card", href: "/report", icon: <FileText size={16} /> },
+  { name: "Report and Design", what: "Reports on matches and players", href: "/report", icon: <FileText size={16} /> },
   { name: "Dump & Arrange", what: "Pin ideas, arrange them freely", href: "/braindump", icon: <Sprout size={16} /> },
 ]
 const TREE_COLORS: Record<string, string> = { yellow: "#f7e36a", pink: "#f58cb4", peach: "#f9b27e", orange: "#f6a04a", lime: "#c8e86c", aqua: "#88dde0", teal: "#5ec6cb", lilac: "#c6b6fb" }
@@ -120,6 +120,7 @@ export default function ShelfPage() {
       }
       for (const row of r.data ?? []) {
         const rep = readReport(row.data, u.id), no = Number(row.data?.issueNo) || 0
+        if (rep.binnedAt) continue // in the Bin (Report and Design): nowhere else
         out.push({ key: "report:" + row.id, kind: "report", id: row.id, name: listName("Report", row.title, row.updated_at), no, updated: row.updated_at, href: `/report?open=${row.id}`,
           thumb: <div style={{ width: "100%", height: "100%", display: "flex", justifyContent: "center", background: "#16181d", pointerEvents: "none" }}><ReportView report={rep} brand={br} handle={h} logo={null} media={{}} width="auto" /></div> })
       }

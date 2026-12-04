@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react"
-import { Activity, AlignCenterHorizontal, AlignCenterVertical, ArrowDownToLine, ArrowUpToLine, BarChart3, CopyPlus, Crop, FlipHorizontal2, Gauge, Hash, ImagePlus, LayoutGrid, Lightbulb, ListOrdered, Square, Trash2, Type } from "lucide-react"
+import { Activity, AlignCenterHorizontal, AlignCenterVertical, ArrowDownToLine, ArrowUpToLine, BarChart3, CopyPlus, Crop, FlipHorizontal2, Gauge, Hash, ImagePlus, LayoutGrid, Lightbulb, ListOrdered, Plus, Square, Trash2, Type } from "lucide-react"
 import { FORMATS, MAX_POINTS, MAX_ROWS, PAPERS, defaultRoles, newId, type Block, type ClubPalette, type LookId, type Mark, type Report } from "./model"
 import { LOOKS, lookPage } from "./own"
 import type { Brand } from "../brand/brand"
@@ -14,13 +14,15 @@ import { Row, Seg, Toggle } from "./ui"
 /* The panel on the right: everything about what is selected (or the page, when nothing is).
    Typing and sliders count as one change each for Undo: begin() when you start, end() when you finish. */
 
-export const KIND_ICON: Partial<Record<Block["kind"], ReactNode>> = { text: <Type size={19} />, pitch: <Square size={19} />, stats: <BarChart3 size={19} />, story: <ListOrdered size={19} />, photo: <ImagePlus size={19} />, series: <Hash size={19} />, timeline: <Activity size={19} />, idea: <Lightbulb size={19} />, dial: <Gauge size={19} /> }
+export const KIND_ICON: Partial<Record<Block["kind"], ReactNode>> = { text: <Type size={19} />, pitch: <Square size={19} />, stats: <BarChart3 size={19} />, story: <ListOrdered size={19} />, photo: <ImagePlus size={19} />, series: <Hash size={19} />, timeline: <Activity size={19} />, idea: <Lightbulb size={19} />, dial: <Gauge size={19} />, chips: <Plus size={19} /> }
 /** The selected block's name, big at the top of the panel: its own words where it has them */
 export function bigName(b: Block): string {
   const first = (t: string) => t.split(String.fromCharCode(10))[0].trim().slice(0, 40)
   switch (b.kind) {
     case "text": return first(b.text)
     case "dial": return `${dialScore(b.value)} of 10`
+    case "chips": return b.arrows ? "What it did" : "Shape chips"
+    case "arc": case "facts": return first(b.name) || NAMES[b.kind]
     case "story": case "idea": return first(b.title)
     default: return ""
   }
@@ -382,6 +384,14 @@ export function Panel(P: PanelProps) {
         <p className="rp-cap" style={{ marginTop: 16 }}>POINT OF DIFFERENCE</p>
         {input("Player", b.pod, v => P.setBlock({ pod: v }, true), { max: 40, ph: "Yamal" })}
         <Row label="Why"><textarea className="rp-inp" aria-label="Why" rows={2} value={b.podLine} maxLength={160} onFocus={begin} onBlur={end} onChange={e => P.setBlock({ podLine: e.target.value }, true)} /></Row>
+      </>}
+      {b.kind === "chips" && <>
+        <p className="rp-note">{b.arrows ? "Up to 4 steps, joined by arrows. 32 characters each." : "Up to 4 chips, joined by +. 18 characters each."}</p>
+        {[0, 1, 2, 3].map(i => <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center", marginBottom: 6 }}>
+          <input className="rp-inp" aria-label={`${b.arrows ? "Step" : "Chip"} ${i + 1}`} value={b.items[i] ?? ""} maxLength={b.arrows ? 32 : 18} placeholder={b.arrows ? ["Szoboszlai drops", "extra man in the first line", "full-backs stretch", "inside players receive"][i] : ["3 first line", "1 pivot", "6 high", ""][i]}
+            onFocus={begin} onBlur={end} onChange={e => { const items = [...b.items]; while (items.length <= i) items.push(""); items[i] = e.target.value; P.setBlock({ items: items.slice(0, 4) }, true) }} />
+          <small style={{ font: "500 11px 'JetBrains Mono', monospace", color: "#9aa0aa" }}>{(b.items[i] ?? "").length}/{b.arrows ? 32 : 18}</small>
+        </div>)}
       </>}
       {b.kind === "dial" && <>
         {slider("Tilt", b.value, -10, 10, 1, v => P.setBlock({ value: v }, true), v => `${dialScore(v)}/10`)}

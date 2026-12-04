@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { useLocation, useNavigate } from "react-router"
 import { exportStarted, reportError, toolOpened } from "../lib/telemetry"
-import { Activity, BarChart3, Circle as CircleIcon, Copy, Download, FolderOpen, Gauge, Hash, Heading1, ImagePlus, Lightbulb, ListOrdered, Loader2, Maximize, MousePointer2, MoveUpRight, Plus, Redo2, Spline, Square, Type, Undo2, UserPlus, UserRound, X, ZoomIn, ZoomOut, MapPin, LayoutTemplate , PanelLeft} from "lucide-react"
+import { Activity, ArrowRight, BarChart3, Circle as CircleIcon, Copy, Download, FolderOpen, Gauge, Hash, Heading1, ImagePlus, Lightbulb, ListOrdered, Loader2, Maximize, MousePointer2, MoveUpRight, Plus, Redo2, Spline, Square, Type, Undo2, UserPlus, UserRound, X, ZoomIn, ZoomOut, MapPin, LayoutTemplate , PanelLeft} from "lucide-react"
 import { supabase } from "../lib/supabase"
 import { stripHandleSuffix } from "../lib/account"
 import { relTime } from "../lib/time"
@@ -19,11 +19,17 @@ import { FillForm } from "../report/FillForm"
 import { Dock, STAGE_CSS, type DockItem } from "../board/Stage"
 import { Library } from "../report/Library"
 import { PasteNotes } from "../report/PasteNotes"
+import { Studio, type StudioView } from "../report/Studio"
+import { ShotThumb, loadLibrary } from "../report/Side"
+import { myStats, lastPic as lastPicOf, latestPlayerReport, playerHints, watchedRows, type Hint, type Saved } from "../report/players"
+import type { PlayerCtx } from "../report/PlayerForms"
+import { jsPDF } from "jspdf"
 import { Side, shotFile, type LibItem } from "../report/Side"
 import { boardPitch } from "../report/fromBoard"
 import { applyFill, journalToGame, lockEdited, reflow, unlock as unlockSection, SECTION_SLOTS } from "../report/fill"
 import { peekIssue, takeIssue } from "../lib/issues"
-import { DEFAULT_TEAMS, FORMATS, MAX_BLOCKS, MAX_MARKS, SIZES, mediaOf, newId, pitchBox, projector, readReport, type Block, type Fill, type Mark, type PhotoBlock, type PitchBlock, type Pt, type Report, type Shape, type Team } from "../report/model"
+import { DEFAULT_TEAMS, FORMATS, MAX_BLOCKS, MAX_MARKS, SIZES, mediaOf, newId, pitchBox, projector, readReport, type Block, type Fill, type Mark, type Pic, type PhotoBlock, type PitchBlock, type PlayerInfo, type Pt, type Report, type Shape, type Team } from "../report/model"
+import { setXIs } from "../report/templates"
 import { applyLineup, formationOf, lineupOf, lineupText, placeFormation, type Squad } from "../report/team"
 import { downloadMedia, mediaLinks, preparePhoto, removeFolder, svgToCanvas, tidyFolder, uploadMedia } from "../report/media"
 import { TEXT_MUTED, TEXT_PRIMARY, SURFACE_BASE, SURFACE_1, SURFACE_2, DS_BORDER, DS_BORDER_STRONG, DS_ERROR, ACCENT_SOLID, ACCENT_INK, ACCENT_SOFT, ACCENT_TEXT, SCRIM } from "../theme"
@@ -33,13 +39,14 @@ import { TEXT_MUTED, TEXT_PRIMARY, SURFACE_BASE, SURFACE_1, SURFACE_2, DS_BORDER
    so two tabs can never quietly overwrite each other. "/report?open=ID" opens a saved one. */
 
 type Row = { id: string; title: string; updated_at: string; data: unknown }
-type AddKind = "title" | "text" | "pitch" | "stats" | "story" | "photo" | "series" | "timeline" | "idea" | "dial"
+type AddKind = "title" | "text" | "pitch" | "stats" | "story" | "photo" | "series" | "timeline" | "idea" | "dial" | "chips" | "did"
 const ADD: { id: AddKind; name: string; icon: ReactNode }[] = [
   { id: "title", name: "Headline", icon: <Heading1 size={18} /> }, { id: "text", name: "Text", icon: <Type size={18} /> },
   { id: "pitch", name: "Pitch", icon: <Square size={18} /> }, { id: "stats", name: "Key stats", icon: <BarChart3 size={18} /> },
   { id: "story", name: "Story", icon: <ListOrdered size={18} /> }, { id: "photo", name: "Photo", icon: <ImagePlus size={18} /> },
   { id: "series", name: "Series line", icon: <Hash size={18} /> }, { id: "timeline", name: "Timeline", icon: <Activity size={18} /> },
   { id: "idea", name: "The idea", icon: <Lightbulb size={18} /> }, { id: "dial", name: "Balance dial", icon: <Gauge size={18} /> },
+  { id: "chips", name: "Shape chips", icon: <Plus size={18} /> }, { id: "did", name: "What it did", icon: <ArrowRight size={18} /> },
 ]
 const TOOLS: { id: PitchTool; name: string; key: string; icon: ReactNode }[] = [
   { id: "select", name: "Select", key: "V", icon: <MousePointer2 size={18} /> }, { id: "player", name: "Player", key: "P", icon: <UserPlus size={18} /> },
@@ -48,7 +55,10 @@ const TOOLS: { id: PitchTool; name: string; key: string; icon: ReactNode }[] = [
   { id: "zone", name: "Zone", key: "Z", icon: <Square size={18} /> }, { id: "ball", name: "Ball", key: "B", icon: <CircleIcon size={18} /> },
 ]
 // the Add dock: words, then the pitch and pictures, then numbers
-const ADD_GROUPS: AddKind[][] = [["title", "text", "story", "idea"], ["pitch", "photo"], ["stats", "series", "timeline", "dial"]]
+const ADD_GROUPS: AddKind[][] = [["title", "text", "story", "idea"], ["pitch", "photo"], ["stats", "series", "timeline", "dial"], ["chips", "did"]]
+/** The player templates (Player Card, Top 5, Top 10, VS, Player Report): their Add menu leaves out the match blocks */
+const PLAYER_TPL = ["card", "top", "vs", "player"]
+const MATCH_ONLY: AddKind[] = ["chips", "did", "timeline", "dial"]
 
 /** The blocks of the section being filled, outlined on the card. Measured from the drawn card itself, so it follows any layout. */
 function SectionGlow({ section, name, report }: { section: string | null; name: string; report: Report }) {
@@ -93,6 +103,10 @@ const withNewIds = (b: Block): Block => (b.kind === "pitch" ? { ...b, id: newId(
 
 /** A report's headline, which names it until you give it a name: its biggest title text, first line */
 const headlineOf = (r: Report) => {
+  const f = r.fill
+  if (f?.template === "card" || f?.template === "player") return f.p.name.trim()
+  if (f?.template === "top") return f.title.trim()
+  if (f?.template === "vs") return [f.a.name, f.b.name].map(x => x.trim()).filter(Boolean).join(" v ")
   const t = (r.blocks as any[]).filter(b => b.kind === "text" && b.style === "title").sort((a, b) => b.size - a.size)[0]
   return t ? String(t.text).split(String.fromCharCode(10))[0] : ""
 }
@@ -116,7 +130,18 @@ export default function ReportPage() {
   useEffect(() => { toolOpened("report") }, [])
   const navigate = useNavigate()
   const loc = useLocation()
-  const openId = new URLSearchParams(loc.search).get("open")
+  const params = new URLSearchParams(loc.search)
+  const openId = params.get("open")
+  const nw = params.get("new"), vw = params.get("view")
+  const studioView: StudioView = nw === "match" ? "match" : nw === "player" ? "player" : nw === "own" ? "own" : vw === "library" ? "library" : vw === "bin" ? "bin" : "home"
+  const [display, setDisplay] = useState("")
+  const [scoreDefault, setScoreDefault] = useState<string | null>(null) // your score's name, once you've renamed it (report_board.scoreName)
+  const [saved, setSaved] = useState<Saved[]>([]) // your pieces, for WATCHED, REPORTS, your last photo of a player
+  const [hints, setHints] = useState<Hint[]>([])
+  const [focus, setFocus] = useState<{ id: string; n: number } | null>(null)
+  const [shotFor, setShotFor] = useState<number | null>(null) // Player Report: picking a Game Shot for slot 0 or 1
+  const [shots, setShots] = useState<LibItem[] | null>(null)
+  const otherRef = useRef<SVGSVGElement>(null) // the other page of a two-page piece, drawn out of sight for the export
   const [user, setUser] = useState<{ id: string; email: string } | null>(null)
   const [phase, setPhase] = useState<"loading" | "start" | "ready" | "missing">("loading")
   const [rid] = useState(() => openId ?? newId())
@@ -184,7 +209,7 @@ export default function ReportPage() {
       const u = session?.user
       if (!u) { navigate("/", { replace: true }); return }
       setUser({ id: u.id, email: u.email ?? "" })
-      ;(supabase as any).from("profiles").select("handle, brand, favorite_club, report_templates").eq("id", u.id).maybeSingle().then(({ data }: { data: any }) => {
+      ;(supabase as any).from("profiles").select("handle, display_name, brand, favorite_club, report_templates, report_board").eq("id", u.id).maybeSingle().then(({ data }: { data: any }) => {
         if (off) return
         const raw: unknown[] = Array.isArray(data?.report_templates) ? data.report_templates : []
         setMine(raw.flatMap((t: any) => t && typeof t.id === "string" && t.data ? [{ id: t.id, name: String(t.name || "My template").slice(0, 40), at: String(t.at || ""), data: readReport(t.data, u.id) }] : []).slice(0, MAX_MINE))
@@ -192,6 +217,15 @@ export default function ReportPage() {
         setHandle(h && stripHandleSuffix(h, u.id, u.email) === h ? h : "")
         setBrand(readBrand((data as any)?.brand))
         setClub(String((data as any)?.favorite_club ?? "").trim().slice(0, 30))
+        setDisplay(String((data as any)?.display_name ?? "").trim())
+        const sn = (data as any)?.report_board?.scoreName
+        setScoreDefault(typeof sn === "string" && sn.trim() ? sn.trim().slice(0, 20) : null)
+        playerHints(String((data as any)?.favorite_club ?? "")).then(h => { if (!off) setHints(h) })
+      })
+      // your pieces (not the Bin's): what the player templates count, and where your last photos are
+      supabase.from("reports").select("id, title, updated_at, data").eq("user_id", u.id).order("updated_at", { ascending: false }).limit(500).then(({ data }) => {
+        if (off) return
+        setSaved(((data as any[] | null) ?? []).map(x => ({ id: x.id, title: x.title, updated_at: x.updated_at, r: readReport(x.data, u.id) })).filter(x => !x.r.binnedAt))
       })
       peekIssue(u.id).then(n => { if (!off) setNextIssue(n) })
       if (!openId) {
@@ -199,7 +233,7 @@ export default function ReportPage() {
         // your last Game Report, if you have one: the next match can start from it
         supabase.from("reports").select("data").eq("user_id", u.id).order("updated_at", { ascending: false }).limit(30).then(({ data }) => {
           if (off) return
-          const g = ((data as any[] | null) ?? []).map(x => readReport(x.data, u.id)).find(x => x.fill?.template === "game")
+          const g = ((data as any[] | null) ?? []).map(x => readReport(x.data, u.id)).find(x => x.fill?.template === "game" && !x.binnedAt)
           if (g) setLastGame(g)
         })
         return
@@ -235,8 +269,8 @@ export default function ReportPage() {
     setAllOpen(false); setNotesOpen(false)
     setView(tpl.fill ? "fill" : "design")
     made.current = new Date().toISOString(); setTitle(""); titleRef.current = ""
-    savedJson.current = payload("", tpl); setStatus("idle")
-    setReport(tpl); setPhase("ready"); setSel({ bid: null, mid: null })
+    savedJson.current = payload("", { ...tpl, tpl: tpl.tpl ?? id }); setStatus("idle")
+    setReport({ ...tpl, tpl: tpl.tpl ?? id }); setPhase("ready"); setSel({ bid: null, mid: null })
     ;(window as any).posthog?.capture("report_started", { template: id })
   }
   const [notesOpen, setNotesOpen] = useState(false)
@@ -362,7 +396,16 @@ export default function ReportPage() {
     el?.focus(); el?.select()
     setFocusReq(null)
   }, [focusReq])
-  const onEditText = (bid: string, mid?: string) => { setSel({ bid, mid: mid ?? null }); setFocusReq(mid ? "name" : "text") }
+  const lastPart = useRef("") // the part of a card last pressed in Design
+  const onEditText = (bid: string, mid?: string) => {
+    // a card's part, double-clicked in Design: its field in Fill
+    const b = repRef.current.blocks.find(x => x.id === bid)
+    if (!mid && b?.slot && repRef.current.fill && PLAYER_TPL.includes(repRef.current.fill.template)) {
+      const id = fieldFor(b.slot, lastPart.current || "name")
+      if (id) { setView("fill"); setModeState({ kind: "page" }); setSel({ bid: null, mid: null }); setFocus({ id, n: Date.now() }); return }
+    }
+    setSel({ bid, mid: mid ?? null }); setFocusReq(mid ? "name" : "text")
+  }
 
   /* ── adding blocks ── */
   const addBlock = (b: Block, focus = false) => {
@@ -436,6 +479,8 @@ export default function ReportPage() {
     if (kind === "series") return { id: newId(), kind: "series", x: W * 0.07, y: H * 0.05, w: W * 0.86, size: 21 * k, color: report.palette ? "b" : "muted", text: `${handle ? "@" + handle : "@HANDLE"} · SERIES · Nº {n}` }
     if (kind === "timeline") return { id: newId(), kind: "timeline", x: W * 0.07, y: H * 0.4, w: W * 0.86, s: k, events: [{ min: 7, label: "Your moment", kind: "goal" }] }
     if (kind === "idea") return { id: newId(), kind: "idea", x: W * 0.55, y: H * 0.25, w: 620 * k, s: 0.85 * k, title: "The idea", sections: [{ heading: "On-ball structure", body: "How you had the ball." }, { heading: "Off-ball structure", body: "How you won it back." }], situations: [{ tag: "Moment · 7'", text: "What happened.", pin: true }], pod: "", podLine: "" }
+    if (kind === "chips") return { id: newId(), kind: "chips", x: W * 0.07, y: H * 0.45, w: W * 0.86, s: 1.4 * k, items: ["3 first line", "1 pivot", "6 high"], arrows: false }
+    if (kind === "did") return { id: newId(), kind: "chips", x: W * 0.07, y: H * 0.5, w: W * 0.86, s: 1.4 * k, items: ["Szoboszlai drops", "extra man in the first line", "full-backs stretch", "inside players receive"], arrows: true }
     if (kind === "dial") return { id: newId(), kind: "dial", x: W * 0.55, y: H * 0.6, w: 620 * k, s: 0.9 * k, value: 2, left: "CHAOS", right: "CONTROL", line: "" }
     const w = Math.min(W * 0.62, H * 0.62 * (68 / 52.5))
     return { id: newId(), kind: "pitch", x: (W - w) / 2, y: (H - w * (52.5 / 68)) / 2, w, view: "half", dir: "up", look: "flat", teams: DEFAULT_TEAMS(), marks: [], crest: true, ms: 1, legend: false }
@@ -566,7 +611,7 @@ export default function ReportPage() {
       teams: (squad ? x.teams.map((t, j) => (j === i ? { ...t, name: squad.teamName || t.name, color: squad.kit.c1, pat: squad.kit.pat, c2: squad.kit.c2, num: squad.kit.num } : t)) : x.teams) as [Team, Team],
     }))
   }
-  const reformat = (f: Report["format"]) => {
+  const reformat = (f: Report["format"]) => { if (PLAYER_TPL.includes(repRef.current.fill?.template ?? "") && f !== repRef.current.format) { say("The player templates stay 4:5, so every card keeps its shape."); return }
     if (f === report.format) return
     const [W1, H1] = SIZES[report.format], [W2, H2] = SIZES[f], s = Math.min(W2 / W1, H2 / H1), ox = (W2 - W1 * s) / 2, oy = (H2 - H1 * s) / 2
     change(r => ({ ...r, format: f, blocks: r.blocks.map(b => scaleBlock(b, s, ox, oy)) }))
@@ -651,8 +696,8 @@ export default function ReportPage() {
   }, [exportOpen])
 
   /* ── export: the page at full size, with your seal ── */
-  const fileBase = (title.trim() || "Match report").split("").filter(ch => /[A-Za-z0-9 _.()-]/.test(ch)).join("").trim().slice(0, 60) || "Match report"
-  const doExport = async (what: "png" | "jpg" | "copy") => {
+  const fileBase = (title.trim() || headlineOf(report) || "Report").normalize("NFD").replace(/[\u0300-\u036f]/g, "").split("").filter(ch => /[A-Za-z0-9 _.()-]/.test(ch)).join("").trim().slice(0, 60) || "Report"
+  const doExport = async (what: "png" | "jpg" | "copy" | "pdf") => {
     setExportOpen(false)
     const svg = svgRef.current
     if (!svg || busy) return
@@ -668,13 +713,31 @@ export default function ReportPage() {
         else say("Couldn't get your next number. This one exports without it, and tries again next time.")
       }
       await document.fonts?.ready
+      const down = (blob: Blob, name: string) => { const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000) }
+      if (repRef.current.other) {
+        // a two-page piece: page 1 (the front), then page 2 (the back)
+        await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)))
+        const other = otherRef.current
+        if (!other) throw new Error("draw")
+        const pages = repRef.current.page === 1 ? [other, svg] : [svg, other]
+        const canvases = [] as HTMLCanvasElement[]
+        for (const s of pages) canvases.push(await svgToCanvas(s, W, H, what !== "png"))
+        if (what === "pdf") {
+          const pdf = new jsPDF({ orientation: "portrait", unit: "px", format: [W, H], hotfixes: ["px_scaling"] })
+          canvases.forEach((cv, i) => { if (i) pdf.addPage([W, H], "portrait"); pdf.addImage(cv.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, W, H) })
+          down(pdf.output("blob"), `${fileBase}.pdf`)
+        } else for (let i = 0; i < canvases.length; i++) {
+          const blob = await new Promise<Blob | null>(ok => canvases[i].toBlob(ok, what === "jpg" ? "image/jpeg" : "image/png", 0.92))
+          if (!blob) throw new Error("draw")
+          down(blob, `${fileBase}-${i + 1}${repRef.current.fill?.template === "card" ? (i ? "-back" : "-front") : ""}.${what === "jpg" ? "jpg" : "png"}`)
+          await new Promise(ok => setTimeout(ok, 350)) // browsers take a second download better with a moment between
+        }
+      } else {
       const cv = await svgToCanvas(svg, W, H, what === "jpg")
       const blob = await new Promise<Blob | null>(ok => cv.toBlob(ok, what === "jpg" ? "image/jpeg" : "image/png", 0.92))
       if (!blob) throw new Error("draw")
       if (what === "copy") { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); say("Copied. Paste it into your post.") }
-      else {
-        const url = URL.createObjectURL(blob), a = document.createElement("a")
-        a.href = url; a.download = `${fileBase}.${what}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000)
+      else down(blob, `${fileBase}.${what}`)
       }
       ;(window as any).posthog?.capture("report_exported", { format: what, size: report.format, mode: report.mode })
     } catch (e) { console.error(e); say(what === "copy" ? "Couldn't copy here. Download the PNG instead." : "Couldn't make the picture. Try again.") } finally { setBusy("") }
@@ -709,6 +772,125 @@ export default function ReportPage() {
 
   /* ── Fill: the form's answers, written onto the card ── */
   const setFill = (f: Fill, live = false) => { if (!live) begin(); apply(r => applyFill(r, f)); if (!live) end() }
+
+  /* ── the player templates: photos, your own numbers, click-to-field, a Game Shot ── */
+  const scoreName = scoreDefault ?? (handle.toLowerCase() === "bbenditlike" ? "Titan Score" : "Score")
+  /** a picture for a card: picked (PNG, JPG or WebP), made ready and uploaded into this piece's folder before it's used */
+  const uploadPic = async (file: File): Promise<Pic | null> => {
+    if (!user) return null
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { say("Use a PNG, JPG or WebP."); return null }
+    let prep
+    try { prep = await preparePhoto(file) } catch (e) { say((e as Error).message === "too big" ? "That picture is over 25 MB." : "That picture couldn't be opened. Try a PNG or JPG."); return null }
+    const path = `${user.id}/${rid}/${newId()}.${prep.ext}`
+    setMedia(x => ({ ...x, [path]: prep.data }))
+    setBusy("Adding the photo…")
+    try { await uploadMedia(path, prep.blob) } catch { say("The photo didn't upload. Try again."); return null } finally { setBusy("") }
+    const cut = prep.ext === "png"
+    return { src: path, cut, nw: prep.w, nh: prep.h, px: 0, py: 0, pz: cut ? 0.86 : 1 }
+  }
+  const pickFile = () => new Promise<File | null>(ok => {
+    const input = document.createElement("input")
+    input.type = "file"; input.accept = "image/png,image/jpeg,image/webp"
+    input.onchange = () => ok(input.files?.[0] ?? null)
+    input.addEventListener("cancel", () => ok(null))
+    input.click()
+  })
+  const pickPhoto = async () => { const f = await pickFile(); return f ? uploadPic(f) : null }
+  const usePic = (pic: Pic) => { if (pic.src && !media[pic.src]) downloadMedia(pic.src).then(d => setMedia(x => ({ ...x, [pic.src]: d ?? "" }))) }
+  const renameScore = (v: string) => {
+    // the first rename becomes your default for the reports you make next
+    const t = v.trim()
+    if (!user || scoreDefault !== null || !t || t === scoreName) return
+    setScoreDefault(t)
+    ;(supabase as any).from("profiles").select("report_board").eq("id", user.id).maybeSingle().then(({ data }: { data: any }) => {
+      const b = data?.report_board && typeof data.report_board === "object" ? data.report_board : { v: 1, groups: [] }
+      ;(supabase as any).from("profiles").update({ report_board: { ...b, scoreName: t.slice(0, 20) } }).eq("id", user.id).then(() => {})
+    })
+  }
+  const ctx: PlayerCtx = {
+    pickPhoto, usePic, hints, scoreName: renameScore,
+    lastPic: name => lastPicOf(name, saved, rid),
+    stats: (name, grade = "", selfCounts = true) => myStats(name, saved, rid, grade, selfCounts),
+    fromReport: name => { const pr = latestPlayerReport(name, saved, rid), f = pr?.r.fill?.template === "player" ? pr.r.fill : null; return f ? { pillars: f.pillars, scoreName: f.scoreName, chip: f.chip, closest: f.closest, verdict: f.verdict } : null },
+    watched: name => watchedRows(name, saved),
+    shots: slot => { setShotFor(slot); if (!shots && user) loadLibrary(user.id, say).then(x => setShots(x)).catch(() => setShots([])) },
+  }
+  const setShot = (slot: number, src: string) => {
+    const f = repRef.current.fill
+    if (f?.template !== "player") return
+    const list = [...f.shots]
+    while (list.length <= slot) list.push({ src: "", caption: "" })
+    list[slot] = { src, caption: list[slot].caption }
+    setFill({ ...f, shots: list.filter((x, i) => x.src || i < slot) })
+  }
+  const shotPicked = async (file: File | null) => {
+    const slot = shotFor
+    setShotFor(null)
+    if (!file || slot === null) return
+    const pic = await uploadPic(file)
+    if (pic) setShot(slot, pic.src)
+  }
+  /** which field of the form a part of a card belongs to */
+  const fieldFor = (slot: string, part: string): string | null => {
+    const f = repRef.current.fill
+    if (!f) return null
+    const who = (pre: string) => (part === "photo" ? `${pre}.pic` : part === "stats" ? null : part === "spine" ? `${pre}.num` : `${pre}.name`)
+    if (f.template === "card") return ["pillars", "scoreName", "chip", "closest", "verdict"].includes(part) ? part : part === "stats" ? "mine.watched" : who("p")
+    if (f.template === "top") { const i = /^c(\d)$/.exec(slot)?.[1]; if (i) return part === "stats" ? `mine.${i}.watched` : who(`players.${i}`); return slot === "ranks" ? "players.0.name" : slot }
+    if (f.template === "vs") return slot === "ca" ? who("a") : slot === "cb" ? who("b") : slot === "badge" ? null : slot
+    if (f.template === "player") return ({ frame: "p.pic", facts: "p.name", title2: "p.name", verdict: "verdict", pillars: "pillars", archetype: "chip", fit: "team", pitch2: "caption", caption: "caption", phases: "phases",
+      shot0: "shots.0", cap0: "shots.0.caption", shot1: "shots.1", cap1: "shots.1.caption", watched: "matches." } as Record<string, string>)[slot] ?? null
+    return null
+  }
+  /** the player of a card's slot, and how to change him */
+  const playerAt = (slot: string): { p: PlayerInfo; put: (p: PlayerInfo) => Fill } | null => {
+    const f = repRef.current.fill
+    if (!f) return null
+    if ((f.template === "card" && (slot === "front" || slot === "back")) || (f.template === "player" && slot === "frame")) return { p: f.p, put: p => ({ ...f, p }) as Fill }
+    if (f.template === "vs" && (slot === "ca" || slot === "cb")) return { p: slot === "ca" ? f.a : f.b, put: p => ({ ...f, [slot === "ca" ? "a" : "b"]: p }) as Fill }
+    const i = f.template === "top" ? Number(/^c(\d)$/.exec(slot)?.[1] ?? NaN) : NaN
+    if (f.template === "top" && Number.isFinite(i)) return { p: f.players[i], put: p => ({ ...f, players: f.players.map((x, j) => (j === i ? p : x)) }) }
+    return null
+  }
+  const drag = useRef<{ x: number; y: number; slot: string; pic: Pic; pw: number; ph: number; k: number; moved: boolean } | null>(null)
+  const onCardDown = (e: React.PointerEvent) => {
+    const t = e.target as Element, bid = t.closest("[data-bid]")?.getAttribute("data-bid"), part = t.closest("[data-part]")?.getAttribute("data-part") ?? ""
+    const b = bid ? repRef.current.blocks.find(x => x.id === bid) : null
+    if (!b?.slot) return
+    const svg = (e.currentTarget as HTMLElement).querySelector("svg"), k = svg ? svg.getBoundingClientRect().width / W : 1
+    const at = part === "photo" ? playerAt(b.slot) : null
+    if (at && at.p.pic.src) {
+      // a photo is dragged where it sits in its panel
+      const pw = b.kind === "arc" ? 328 * (b.w / 400) : b.kind === "frame" ? b.w * 0.95 : b.w, ph = b.kind === "arc" ? (b.compact ? 430 : 330) * (b.w / 400) : b.kind === "frame" ? b.h * 0.96 : 1
+      drag.current = { x: e.clientX, y: e.clientY, slot: b.slot, pic: at.p.pic, pw, ph, k, moved: false }
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      return
+    }
+    if (at && !at.p.pic.src) { pickPhoto().then(pic => { const a = playerAt(b.slot!); if (pic && a) setFill(a.put({ ...a.p, pic })) }); return }
+    const id = fieldFor(b.slot, part)
+    if (id) setFocus({ id, n: Date.now() })
+  }
+  const onCardMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const dx = (e.clientX - d.x) / d.k, dy = (e.clientY - d.y) / d.k
+    if (!d.moved && Math.hypot(dx, dy) * d.k < 4) return
+    if (!d.moved) begin()
+    d.moved = true
+    const a = playerAt(d.slot)
+    if (a) setFill(a.put({ ...a.p, pic: { ...d.pic, px: Math.max(-1, Math.min(1, d.pic.px + dx / d.pw)), py: Math.max(-1, Math.min(1, d.pic.py + dy / d.ph)) } }), true)
+  }
+  const onCardUp = () => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    if (d.moved) { end(); return }
+    const id = fieldFor(d.slot, "photo")
+    if (id) setFocus({ id, n: Date.now() })
+  }
+  /** a two-page piece: show the other page */
+  const flipPage = () => change(r => (r.other ? { ...r, blocks: r.other, other: r.blocks, page: r.page === 1 ? 0 : 1 } : r))
+  const pageNo = report.other ? (report.page === 1 ? 2 : 1) : 0
   const toGame = async () => {
     const j = report.fill
     if (!user || j?.template !== "journal") return
@@ -765,7 +947,7 @@ export default function ReportPage() {
           </div>
   )
   return (
-    <main className="rp-page">
+    <main className={`rp-page${phase === "start" && user ? " rp-studio" : ""}`}>
       <style>{`
         .rp-page { height: 100vh; display: grid; grid-template-rows: 56px 1fr; background: ${SURFACE_BASE}; color: ${TEXT_PRIMARY}; font-family: 'Inter', sans-serif; overflow: hidden; }
         .rp-page * { box-sizing: border-box; }
@@ -785,6 +967,9 @@ export default function ReportPage() {
         .rp-dock-t { font: 600 13px 'Inter', sans-serif; padding: 0 6px; white-space: nowrap; }
         .rp-sizes .st-btn { width: auto; padding: 0 8px; }
         .rp-dock .st-btn:has(.rp-dock-t) { width: auto; padding: 0 8px; }
+        .rp-page.rp-studio { display: block; height: auto; min-height: 100vh; overflow: visible; background: #0e0f12; }
+        .rp-clicky { cursor: pointer; } .rp-clicky [data-part="photo"] { cursor: grab; }
+        .rp-pages { margin-left: 8px; }
         .rp-glow { position: absolute; border: 2px solid ${ACCENT_SOLID}; border-radius: 4px; pointer-events: none; transition: all .18s cubic-bezier(.2,.8,.2,1); box-shadow: 0 0 0 9999px rgba(10,11,14,.18); }
         .rp-glow span { position: absolute; left: -2px; top: -24px; background: ${ACCENT_SOLID}; color: ${ACCENT_INK}; font: 500 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; padding: 3px 7px; border-radius: 5px; white-space: nowrap; }
         .rp-bh { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; }
@@ -990,6 +1175,10 @@ export default function ReportPage() {
           <button className={view === "fill" ? "on" : ""} aria-pressed={view === "fill"} onClick={() => { setView("fill"); setModeState({ kind: "page" }); setSel({ bid: null, mid: null }) }}>Fill</button>
           <button className={view === "design" ? "on" : ""} aria-pressed={view === "design"} onClick={() => setView("design")}>Design</button>
         </div>}
+        {phase === "ready" && report.other && <div className="rp-seg rp-pages" role="group" aria-label="Page">
+          <button className={pageNo === 1 ? "on" : ""} aria-pressed={pageNo === 1} onClick={() => { if (pageNo !== 1) flipPage() }}>Page 1</button>
+          <button className={pageNo === 2 ? "on" : ""} aria-pressed={pageNo === 2} onClick={() => { if (pageNo !== 2) flipPage() }}>Page 2</button>
+        </div>}
         <span className="rp-sp" />
         <button className="rp-link" onClick={() => navigate("/report")} aria-label="My reports"><FolderOpen size={15} className="rp-show-sm" /><span className="rp-hide-sm">My reports</span></button>
         <button className="rp-link" onClick={() => navigate("/report")} aria-label="New report"><Plus size={15} className="rp-show-sm" /><span className="rp-hide-sm">New</span></button>
@@ -1001,9 +1190,15 @@ export default function ReportPage() {
           {phase === "ready" && <button className="rp-btn pri" disabled={!!busy} onClick={() => setExportOpen(o => !o)} aria-expanded={exportOpen}><Download size={15} /> Export</button>}
           {exportOpen && (
             <div className="rp-menu" role="menu">
-              <button role="menuitem" onClick={() => doExport("png")}>PNG<small>{W} × {H}</small></button>
-              <button role="menuitem" onClick={() => doExport("jpg")}>JPG<small>smaller file</small></button>
-              <button role="menuitem" onClick={() => doExport("copy")}><Copy size={14} /> Copy image</button>
+              {report.other ? <>
+                <button role="menuitem" onClick={() => doExport("png")}>2 PNGs<small>{report.fill?.template === "card" ? "front, then back" : "page 1, then page 2"} · {W} × {H}</small></button>
+                {report.fill?.template === "player" && <button role="menuitem" onClick={() => doExport("pdf")}>PDF<small>2 pages, to print</small></button>}
+                <button role="menuitem" onClick={() => doExport("jpg")}>2 JPGs<small>smaller files</small></button>
+              </> : <>
+                <button role="menuitem" onClick={() => doExport("png")}>PNG<small>{W} × {H}</small></button>
+                <button role="menuitem" onClick={() => doExport("jpg")}>JPG<small>smaller file</small></button>
+                <button role="menuitem" onClick={() => doExport("copy")}><Copy size={14} /> Copy image</button>
+              </>}
             </div>
           )}
         </div>
@@ -1021,38 +1216,44 @@ export default function ReportPage() {
           </div>
         </div>
       ) : phase === "start" ? (
-        user ? <Library userId={user.id} brand={brand} handle={handle} logo={logo} say={say} onOpen={id => navigate(`/report?open=${id}`)} onNew={() => setAllOpen(true)} onKnown={setKnown}
-          empty={picker} start={
-            <div className="rp-startrow">
-              <button className="rp-st" data-own-open onClick={() => setAllOpen(true)}><span className="ico own"><Plus size={24} /></span><b>Create your own</b></button>
-              <button className="rp-st" onClick={() => setNotesOpen(true)}><span className="ico"><Type size={22} /></span><b>Paste your notes</b></button>
-              {mine.slice(0, 3).map(t => (
-                <button key={t.id} className="rp-st" data-mine={t.id} onClick={() => startWith(fromMine(t), "mine")}>
-                  <span className="th"><OnScreen><ReportView report={t.data} brand={brand} handle={handle} logo={logo} media={{}} issue={nextIssue} /></OnScreen></span><b>{t.name}</b>
+        user ? <Studio userId={user.id} handle={handle} display={display} brand={brand} logo={logo} say={say} view={studioView} folder={params.get("folder")} q={params.get("q") ?? ""}
+          scoreName={scoreName} hints={hints} pickPhoto={pickPhoto} onMedia={m => setMedia(x => ({ ...m, ...x }))}
+          onTemplate={id => start(id)} onReport={(r, how) => startWith(r, how)}
+          ways={<OwnStart part="ways" userId={user.id} brand={brand} handle={handle} logo={logo} say={say} mine={mine.length} onStart={(r, how) => startWith(r, how)} onNotes={() => setNotesOpen(true)}
+            onMine={() => { const el = document.querySelector("[data-mine-list]"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); else say("Save any report as a template (right panel, This layout) and it shows here.") }}
+            onShot={async (r, slotId, it) => { startWith(r, "shot"); say("Bringing in the freeze-frame…"); const f = await shotFile(it); if (!f) { say("That freeze-frame didn't load. Try again."); return } addPhotos([f], undefined, slotId) }} />}
+          own={<OwnStart userId={user.id} brand={brand} handle={handle} logo={logo} say={say} mine={mine.length} onStart={(r, how) => startWith(r, how)} onNotes={() => setNotesOpen(true)}
+            onMine={() => navigate("/report?new=match")}
+            onShot={async (r, slotId, it) => { startWith(r, "shot"); say("Bringing in the freeze-frame…"); const f = await shotFile(it); if (!f) { say("That freeze-frame didn't load. Try again."); return } addPhotos([f], undefined, slotId) }} />}
+          mine={mine.length > 0 ? <div className="sd-mine">
+            <p className="sd-k grey" data-mine-list style={{ margin: "30px 0 14px" }}>Your templates · {mine.length}</p>
+            <div className="rp-tpls small">{mine.map(t => (
+              <div key={t.id} className="rp-mine">
+                <button className="rp-tpl" data-mine={t.id} onClick={() => startWith(fromMine(t), "mine")}>
+                  <div className="th"><OnScreen><ReportView report={t.data} brand={brand} handle={handle} logo={logo} media={{}} issue={nextIssue} /></OnScreen></div>
+                  <b>{t.name}</b><span>Your layout · {t.data.blocks.length} blocks</span>
                 </button>
-              ))}
-              {TEMPLATES.filter(t => t.id !== "blank").slice(0, 4).map(t => (
-                <button key={t.id} className="rp-st" data-template={t.id} onClick={() => start(t.id)}>
-                  <span className="th"><OnScreen><ReportView report={makeTemplate(t.id, handle)} brand={brand} handle={handle} logo={logo} media={{}} issue={nextIssue} /></OnScreen></span><b>{t.name}</b>
-                </button>
-              ))}
-              <button className="rp-st more" onClick={() => setAllOpen(true)}><b>More templates ›</b></button>
-            </div>} />
+                <button className="rp-icon sm rp-mine-x" aria-label={`Remove ${t.name} from your templates`} title="Remove" onClick={() => dropMine(t)}><X size={14} /></button>
+              </div>))}</div></div> : null} />
           : picker
       ) : view === "fill" && report.fill ? (
         <div className="rp-fill">
           <div className="rp-fill-form">
-            <FillForm club={club} report={report} fill={report.fill} set={setFill} begin={begin} end={end} unlock={sec => change(r => unlockSection(r, sec))} phone={phone} title={title}
+            <FillForm club={club} report={report} fill={report.fill} set={setFill} begin={begin} end={end} unlock={sec => change(r => unlockSection(r, sec))} phone={phone} title={title} ctx={ctx} focus={focus}
+              onXIs={report.fill.template === "formation" ? n => change(r => setXIs(r, n)) : undefined}
               preview={<ReportView report={report} brand={brand} handle={handle} logo={logo} media={media} issue={shownIssue} />}
               full={<ReportView report={report} brand={brand} handle={handle} logo={logo} media={media} issue={shownIssue} />}
               onDesign={() => setView("design")} onToGame={report.fill.template === "journal" ? toGame : undefined} onStep={setFillStep} />
           </div>
           {!phone && <div className="rp-fill-card">
-            <div className="rp-wrap" style={{ width: `min(100%, calc((100vh - 170px) * ${W / H}))`, position: "relative" }}>
-              <ReportView report={report} brand={brand} handle={handle} logo={logo} media={media} issue={shownIssue} svgRef={svgRef} />
-              <SectionGlow section={fillStep} report={report} name={fillStep ? (({ match: "The match", headline: "Headline", state: "Game state", shape: "Shape and players", idea: "The idea", situations: "Key situations", balance: "Balance", report: "The report" } as Record<string, string>)[fillStep] ?? "") : ""} />
+            <div className={`rp-wrap${report.fill && ["card", "top", "vs", "player"].includes(report.fill.template) ? " rp-clicky" : ""}`} style={{ width: `min(100%, calc((100vh - 170px) * ${W / H}))`, position: "relative" }}
+              onPointerDown={onCardDown} onPointerMove={onCardMove} onPointerUp={onCardUp} onPointerCancel={onCardUp}>
+              <ReportView report={report} brand={brand} handle={handle} logo={logo} media={media} issue={shownIssue} svgRef={svgRef} editing />
+              <SectionGlow section={fillStep} report={report} name={fillStep ? (({ match: "The match", headline: "Headline", state: "Game state", shape: "Shape and players", idea: "The idea", situations: "Key situations", balance: "Balance", report: "The report",
+                cplayer: "The player", cmine: "Your numbers", cback: "The back", ttitle: "Title", tlist: "Your list", tnote: "Note", vtitle: "The duel", va: "Left", vb: "Right", vwin: "Who won it?",
+                pwho: "The player", pverdict: "Verdict", ppillars: "Good enough?", pkind: "What kind?", pfit: "Does he fit?", pplays: "How he plays", pshots: "From your Live Analysis", pwatched: "Matches watched" } as Record<string, string>)[fillStep] ?? "") : ""} />
             </div>
-            <div className="rp-sizes"><Dock groups={[FORMATS.map((f): DockItem => ({ id: f.id, icon: <span className="rp-dock-t">{f.name}</span>, label: `Page size: ${f.name}`, pressed: report.format === f.id, onClick: () => reformat(f.id) }))]} /></div>
+            {!PLAYER_TPL.includes(report.fill?.template ?? "") && <div className="rp-sizes"><Dock groups={[FORMATS.map((f): DockItem => ({ id: f.id, icon: <span className="rp-dock-t">{f.name}</span>, label: `Page size: ${f.name}`, pressed: report.format === f.id, onClick: () => reformat(f.id) }))]} /></div>}
           </div>}
           {phone && <div style={{ position: "fixed", left: -99999, top: 0, width: 400 }} aria-hidden="true"><ReportView report={report} brand={brand} handle={handle} logo={logo} media={media} issue={shownIssue} svgRef={svgRef} /></div>}
         </div>
@@ -1069,7 +1270,7 @@ export default function ReportPage() {
               ))}
             </> : <>
               <div className="rp-rail-cap">ADD</div>
-              {ADD.map(a => <button key={a.id} className="rp-tool" data-add={a.id} onClick={() => add(a.id)} title={`Add ${a.name.toLowerCase()}`}>{a.icon}{a.name}</button>)}
+              {ADD.filter(a => !(PLAYER_TPL.includes(report.fill?.template ?? "") && MATCH_ONLY.includes(a.id))).map(a => <button key={a.id} className="rp-tool" data-add={a.id} onClick={() => add(a.id)} title={`Add ${a.name.toLowerCase()}`}>{a.icon}{a.name}</button>)}
               <span className="rp-sp" />
               <button className="rp-tool" onClick={() => navigate("/report")} title="A new report from a template (this one stays in My reports)"><LayoutTemplate size={18} />New</button>
             </>}
@@ -1084,6 +1285,7 @@ export default function ReportPage() {
                 <button className="rp-btn sm pri" onClick={keepMine}>Keep mine</button>
               </div>
             )}
+            <div style={{ display: "contents" }} onPointerDownCapture={e => { lastPart.current = (e.target as Element).closest?.("[data-part]")?.getAttribute("data-part") ?? "" }}>
             <Canvas report={report} brand={brand} handle={handle} logo={logo} media={media} sel={sel} setSel={setSel} mode={mode} setMode={setMode} tool={tool}
               apply={apply} begin={begin} end={end} zoom={zoom} setZoom={setZoom} svgRef={svgRef} onEditText={onEditText}
               onPickPhoto={bid => { fileFor.current = bid; fileRef.current?.click() }} onDropFiles={(files, at) => {
@@ -1102,12 +1304,13 @@ export default function ReportPage() {
                   <button className="rp-pbar-go" onClick={() => setMode({ kind: "pitch", bid: b.id })}>Board tools</button>
                 </div>)}
               hint={hint} issue={shownIssue} />
+            </div>
             <div className="rp-dock">
               {mode.kind === "pitch"
                 ? <Dock groups={[[TOOLS[0]], TOOLS.slice(1, 3), TOOLS.slice(3, 5), TOOLS.slice(5)].map(g => g.map((t): DockItem => ({ id: t.id, icon: t.icon, label: t.name, key: t.key, pressed: tool === t.id, onClick: () => { setTool(t.id); if (t.id !== "select") setSel({ bid: sel.bid, mid: null }) } })))} />
                 : <Dock groups={[
                   // with the Add panel open the blocks are there, so the dock keeps only how they behave
-                  ...(sideOpen ? [] : ADD_GROUPS.map(g => g.map((id): DockItem => { const a = ADD.find(x => x.id === id)!; return { id: a.id, icon: a.icon, label: `Add ${a.name.toLowerCase()}`, onClick: () => add(a.id) } }))),
+                  ...(sideOpen ? [] : ADD_GROUPS.map(g => g.filter(id => !(PLAYER_TPL.includes(report.fill?.template ?? "") && MATCH_ONLY.includes(id))).map((id): DockItem => { const a = ADD.find(x => x.id === id)!; return { id: a.id, icon: a.icon, label: `Add ${a.name.toLowerCase()}`, onClick: () => add(a.id) } }))),
                   [{ id: "stack", icon: <span className="rp-dock-t">Blocks stack</span>, label: "Blocks stack: one that grows moves the blocks under it", pressed: !!report.stack, onClick: () => { if (!report.stack) change(r => ({ ...r, stack: true })) } },
                    { id: "free", icon: <span className="rp-dock-t">Place freely</span>, label: "Place freely: every block stays where you put it", pressed: !report.stack, onClick: () => { if (report.stack) change(r => { const n = { ...r }; delete n.stack; return n }) } }],
                 ]} />}
@@ -1166,6 +1369,28 @@ export default function ReportPage() {
                   })}
                   {more && <button className="rp-btn" style={{ gridColumn: "1 / -1", justifySelf: "center" }} onClick={loadMore}>Show more</button>}
                 </div>}
+          </div>
+        </div>
+      )}
+      {phase === "ready" && report.other && <div style={{ position: "fixed", left: -99999, top: 0, width: 800 }} aria-hidden="true">
+        <ReportView report={{ ...report, blocks: report.other, other: report.blocks, page: report.page === 1 ? 0 : 1 }} brand={brand} handle={handle} logo={logo} media={media} issue={shownIssue} svgRef={otherRef} /></div>}
+      {shotFor !== null && (
+        <div className="rp-scrim" onClick={() => setShotFor(null)}>
+          <div className="rp-modal" role="dialog" aria-label="Add a Game Shot" onClick={e => e.stopPropagation()}>
+            <header>Add a Game Shot<span className="rp-sp" /><button className="rp-icon" aria-label="Close" onClick={() => setShotFor(null)}><X size={16} /></button></header>
+            <div style={{ padding: 18, overflowY: "auto" }}>
+              <p style={{ margin: "0 0 14px", color: TEXT_MUTED, fontSize: 14 }}>From your Live Game Analysis, with its drawings. Or upload a picture.</p>
+              <button className="rp-btn" style={{ marginBottom: 16 }} onClick={async () => shotPicked(await pickFile())}><ImagePlus size={15} /> Upload a picture</button>
+              {shots === null ? <p style={{ color: TEXT_MUTED }}>Loading your Game Shots…</p>
+                : !shots.some(s => s.type === "shot") ? <p style={{ color: TEXT_MUTED }}>No Game Shots yet. Make one in Live Analysis and it shows here.</p>
+                  : <div className="ow-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 12 }}>
+                    {shots.map((s, k) => s.type === "shot" && <button key={k} className="ow-it" style={{ border: 0, padding: 0, background: "none", color: "inherit", textAlign: "left", cursor: "pointer" }}
+                      onClick={async () => { const f = await shotFile(s); if (!f) { say("That Game Shot didn't load. Try again."); return } shotPicked(f) }}>
+                      <span className="th" style={{ display: "block", aspectRatio: "4 / 3", borderRadius: 8, overflow: "hidden", background: "#16181d", marginBottom: 6 }}><ShotThumb s={s} /></span>
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>{s.name}</span>
+                    </button>)}
+                  </div>}
+            </div>
           </div>
         </div>
       )}

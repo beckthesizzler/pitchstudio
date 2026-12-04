@@ -19,6 +19,7 @@ export type FillFormProps = {
   onStep?: (section: string | null) => void // the section being filled: its blocks light up on the card
   ctx?: PlayerCtx // the player templates: photos, your squads' names, your own numbers
   focus?: { id: string; n: number } | null // a part of the card was clicked: open its section and focus its field
+  onXIs?: (n: 2 | 3 | 4) => void // Formations: Add XI and Remove XI
 }
 
 const csv = (a: string[]) => a.filter(Boolean).join(", ")
@@ -127,11 +128,17 @@ export function FillForm(P: FillFormProps) {
     const shapes = [...new Set([...TOP_FORMATIONS, "3-4-3"])]
     const seats = seatOrder(f.shapeA), roles = report.roles ?? []
     return [
-      { id: "ftitle", name: "Title", ask: "What's this team?", body: <>{lockNote("ftitle")}{field("Title", f.title, v => put({ title: v }), { max: 60, ph: "My dream XI" })}</> },
-      { id: "fshapes", name: "The two shapes", ask: "Which shape becomes which?", body: <>{lockNote("fshapes")}
-        <div className="ff-field"><span>From</span>{chips(f.shapeA, shapes, v => put({ shapeA: v }, false), "From")}</div>
-        <div className="ff-field"><span>To</span>{chips(f.shapeB, shapes, v => put({ shapeB: v }, false), "To")}</div></> },
-      { id: "fnames", name: "The eleven", ask: "Who plays, and what do they do?", body: <>{lockNote("fnames")}
+      { id: "ftitle", name: "Title", ask: "What's this team?", sum: f.title, body: <>{lockNote("ftitle")}{field("Title", f.title, v => put({ title: v }), { max: 60, ph: "My dream XI" })}</> },
+      { id: "fshapes", name: "The XIs", ask: "Up to four of your XIs, side by side", sum: [f.shapeA, f.shapeB, ...(f.more ?? [])].join(" · "), body: <>{lockNote("fshapes")}
+        {[f.shapeA, f.shapeB, ...(f.more ?? [])].map((sh, i) => <div key={i} className="ff-sit">
+          <div className="ff-field"><span>XI {i + 1}</span>{chips(sh, shapes, v => (i === 0 ? put({ shapeA: v }, false) : i === 1 ? put({ shapeB: v }, false) : put({ more: (f.more ?? []).map((x, j) => (j === i - 2 ? v : x)) }, false)), `XI ${i + 1} shape`)}</div>
+          {field("Its name line", f.names?.[i] ?? "", v => { const n = [...(f.names ?? [])]; while (n.length <= i) n.push(""); n[i] = v; put({ names: n }) }, { max: 32, ph: `${sh} in possession` })}
+        </div>)}
+        {P.onXIs && <div className="rp-cols" style={{ marginTop: 4 }}>
+          {2 + (f.more?.length ?? 0) < 4 && <button className="rp-btn sm" onClick={() => P.onXIs!((3 + (f.more?.length ?? 0)) as 3 | 4)}><Plus size={14} /> Add XI</button>}
+          {(f.more?.length ?? 0) > 0 && <button className="rp-btn sm" onClick={() => P.onXIs!((1 + (f.more?.length ?? 0)) as 2 | 3)}><Trash2 size={14} /> Remove XI</button>}
+        </div>}</> },
+      { id: "fnames", name: "The eleven", ask: "Who plays, and what do they do?", sum: f.lineup.filter(Boolean).length ? `${f.lineup.filter(Boolean).length} named` : "", body: <>{lockNote("fnames")}
         {field("Your XI, keeper first", f.lineup.join(", ").replace(/(, )+$/, ""), v => { const a = fromCsv(v, 11); while (a.length < 11) a.push(""); put({ lineup: a }) }, { area: 2, max: 400 })}
         <div className="ff-rows">{seats.map((pos, i) => <div key={i} className="ff-row">
           <b>{pos}</b><span className="n">{f.lineup[i] || "—"}</span>
@@ -139,7 +146,7 @@ export function FillForm(P: FillFormProps) {
           {roles.length > 0 && f.lineup[i] && <select className="rp-inp" aria-label={`${f.lineup[i]}'s role`} value={f.roles[f.lineup[i]] ?? ""} onChange={e => { const r = { ...f.roles }; if (e.target.value) r[f.lineup[i]] = e.target.value; else delete r[f.lineup[i]]; put({ roles: r }, false) }}>
             <option value="">No role</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
         </div>)}</div></> },
-      { id: "fnote", name: "Note", ask: "Anything the reader should know?", body: <>{lockNote("fnote")}{field("Note", f.note, v => put({ note: v }), { max: 160 })}</> },
+      { id: "fnote", name: "Note", ask: "Anything the reader should know?", sum: f.note, body: <>{lockNote("fnote")}{field("Note", f.note, v => put({ note: v }), { max: 160 })}</> },
     ]
   }
 

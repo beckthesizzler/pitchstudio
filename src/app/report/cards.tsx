@@ -50,15 +50,15 @@ export function fitName(text: string, start: number, max: number, weight = 800, 
 function PicIn({ id, pic, src, pw, ph, editing, silhouette, tall = 0.92 }: { id: string; pic: Pic; src: string | undefined; pw: number; ph: number; editing: boolean; silhouette: string; tall?: number }) {
   if (!pic.src || !src) {
     // no photo yet: a quiet outline of a player in the club's colours, so the card still looks finished
-    const g = Math.min(pw, ph * 0.8)
+    const g = Math.min(pw, ph * 0.8), u = pw / 328 // the pill stays the same size on the card, whatever the panel's units
     return <g>
       <g fill={silhouette} opacity={0.5}>
         <circle cx={pw / 2} cy={ph * 0.36} r={g * 0.16} />
         <path d={`M${pw / 2 - g * 0.36},${ph} C${pw / 2 - g * 0.36},${ph * 0.62} ${pw / 2 - g * 0.22},${ph * 0.56} ${pw / 2},${ph * 0.56} C${pw / 2 + g * 0.22},${ph * 0.56} ${pw / 2 + g * 0.36},${ph * 0.62} ${pw / 2 + g * 0.36},${ph} Z`} />
       </g>
       {editing && <g data-ui="1" data-addphoto="1">
-        <rect x={pw / 2 - 66} y={ph * 0.72 - 18} width={132} height={36} rx={18} fill="rgba(14,15,18,0.82)" />
-        <text x={pw / 2} y={ph * 0.72} textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize={15} fontWeight={600} style={{ fontFamily: SANS }}>{pic.src ? "Loading…" : "Add a photo"}</text>
+        <rect x={pw / 2 - 66 * u} y={ph * 0.72 - 18 * u} width={132 * u} height={36 * u} rx={18 * u} fill="rgba(14,15,18,0.82)" />
+        <text x={pw / 2} y={ph * 0.72} textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize={15 * u} fontWeight={600} style={{ fontFamily: SANS }}>{pic.src ? "Loading…" : "Add a photo"}</text>
       </g>}
     </g>
   }
@@ -118,23 +118,25 @@ export function ArcCard({ b, pal, src, editing, scope }: { b: ArcBlock; pal: Clu
       <path d={inner} fill={PANEL} />
       <g clipPath={`url(#${id}i)`}>
         {front && <>
-          <rect x={0} y={0} width={pw} height={P} fill={pal.a} />
-          <svg x={0} y={0} width={pw} height={P} overflow="hidden"><PicIn id={id} pic={b.pic} src={src} pw={pw} ph={P} editing={editing} silhouette={shadeOn(pal.a)} /></svg>
+          <g data-part="photo"><rect x={0} y={0} width={pw} height={P} fill={pal.a} />
+          <svg x={0} y={0} width={pw} height={P} overflow="hidden"><PicIn id={id} pic={b.pic} src={src} pw={pw} ph={P} editing={editing} silhouette={shadeOn(pal.a)} /></svg></g>
         </>}
         <rect x={pw} y={0} width={SP} height={IH} fill={NIGHT} />
       </g>
       {/* the spine: the season, the main mark in lime, a small label, read top to bottom */}
-      <g transform={`translate(${pw + SP / 2} 0)`}>
+      <g transform={`translate(${pw + SP / 2} 0)`} data-part="spine">
         {b.season && <text transform="translate(0 20) rotate(90)" dominantBaseline="central" fill={GREY} fontSize={12} style={{ fontFamily: MONO, letterSpacing: 12 * 0.12 }}>{b.season.toUpperCase()}</text>}
         {b.mark && <text transform={`translate(0 ${IH * 0.52}) rotate(90)`} textAnchor="middle" dominantBaseline="central" fill={LIME} fontSize={fitName(b.mark.toUpperCase(), 44, 200)} fontWeight={800} style={{ fontFamily: COND }}>{b.mark.toUpperCase()}</text>}
         {b.label && <text transform={`translate(0 ${IH - 20}) rotate(90)`} textAnchor="end" dominantBaseline="central" fill={GREY} fontSize={12} style={{ fontFamily: MONO, letterSpacing: 12 * 0.12 }}>{b.label.toUpperCase()}</text>}
       </g>
       {front ? <>
-        {name && <text x={28} y={nameY} fill="#fff" fontSize={nsz} fontWeight={800} style={{ fontFamily: COND }}>{name}</text>}
+        <g data-part="name"><rect x={0} y={P} width={pw} height={b.compact ? IH - P : 84} fill="transparent" />
+          {name && <text x={28} y={nameY} fill="#fff" fontSize={nsz} fontWeight={800} style={{ fontFamily: COND }}>{name}</text>}</g>
         {!b.compact && <>
           {b.sub && <text x={28} y={nameY + 30} fill={GREY} fontSize={15} fontWeight={500} style={{ fontFamily: SANS }}>{b.sub}</text>}
           {b.stats.length > 0 && <rect x={28} y={nameY + 47} width={pw - 28 - 18} height={1} fill="#fff" fillOpacity={0.14} />}
-          {b.stats.slice(0, 3).map((st, i) => <g key={i}>
+          <rect data-part="stats" x={0} y={nameY + 50} width={pw} height={IH - nameY - 50} fill="transparent" />
+          {b.stats.slice(0, 3).map((st, i) => <g key={i} style={{ pointerEvents: "none" }}>
             <text x={28 + i * 88} y={nameY + 74} fill={DIM} fontSize={13} style={{ fontFamily: MONO, letterSpacing: 13 * 0.14 }}>{st.label.toUpperCase()}</text>
             <text x={28 + i * 88} y={nameY + 116} fill="#fff" fontSize={40} fontWeight={800} style={{ fontFamily: COND }}>{st.value}</text>
           </g>)}
@@ -153,23 +155,29 @@ function ArcBack({ b, pal, pw }: { b: ArcBlock; pal: ClubPalette; pw: number }) 
   const cw = b.chip ? textWidth(b.chip.toUpperCase(), `800 22px "Barlow Condensed"`) + 30 : 0
   const verdict = b.verdict.toUpperCase()
   return <g>
-    <text x={x} y={46} fill={LIME} fontSize={12} style={{ fontFamily: MONO, letterSpacing: 12 * 0.18 }}>{(b.caseFor || "The case for").toUpperCase()}</text>
-    {name && <text x={x} y={98} fill="#fff" fontSize={fitName(name, 44, max)} fontWeight={800} style={{ fontFamily: COND }}>{name}</text>}
-    <Pentagon cx={x + 95} cy={222} r={76} pillars={b.pillars} color={pal.c} ink="#fff" grid="rgba(255,255,255,0.22)" fs={12} />
-    <text x={x + 208} y={176} fill={GREY} fontSize={11} style={{ fontFamily: MONO, letterSpacing: 11 * 0.12 }}>{(b.scoreName || "Score").toUpperCase()}</text>
-    <text x={x + 208} y={240} fill={pal.c} fontSize={62} fontWeight={800} style={{ fontFamily: COND }}>{total}<tspan fill={GREY} fontSize={26}>/50</tspan></text>
-    {b.chip && <><rect x={x} y={338} width={cw} height={40} rx={6} fill={LIME} /><text x={x + cw / 2} y={358} textAnchor="middle" dominantBaseline="central" fill={NIGHT} fontSize={22} fontWeight={800} style={{ fontFamily: COND }}>{b.chip.toUpperCase()}</text></>}
-    {b.closest.filter(Boolean).length > 0 && <text x={x} y={408} fill={GREY} fontSize={15} style={{ fontFamily: SANS }}>Closest: {b.closest.filter(Boolean).join(" · ")}</text>}
+    <g data-part="name"><rect x={0} y={20} width={pw} height={92} fill="transparent" />
+      <text x={x} y={46} fill={LIME} fontSize={12} style={{ fontFamily: MONO, letterSpacing: 12 * 0.18 }}>{(b.caseFor || "The case for").toUpperCase()}</text>
+      {name && <text x={x} y={98} fill="#fff" fontSize={fitName(name, 44, max)} fontWeight={800} style={{ fontFamily: COND }}>{name}</text>}</g>
+    <g data-part="pillars"><rect x={0} y={130} width={x + 200} height={190} fill="transparent" />
+      <Pentagon cx={x + 95} cy={222} r={76} pillars={b.pillars} color={pal.c} ink="#fff" grid="rgba(255,255,255,0.22)" fs={12} /></g>
+    <g data-part="scoreName"><rect x={x + 200} y={150} width={pw - x - 200} height={110} fill="transparent" />
+      <text x={x + 208} y={176} fill={GREY} fontSize={11} style={{ fontFamily: MONO, letterSpacing: 11 * 0.12 }}>{(b.scoreName || "Score").toUpperCase()}</text>
+      <text x={x + 208} y={240} fill={pal.c} fontSize={62} fontWeight={800} style={{ fontFamily: COND }}>{total}<tspan fill={GREY} fontSize={26}>/50</tspan></text></g>
+    <g data-part="chip"><rect x={0} y={330} width={pw} height={56} fill="transparent" />
+      {b.chip && <><rect x={x} y={338} width={cw} height={40} rx={6} fill={LIME} /><text x={x + cw / 2} y={358} textAnchor="middle" dominantBaseline="central" fill={NIGHT} fontSize={22} fontWeight={800} style={{ fontFamily: COND }}>{b.chip.toUpperCase()}</text></>}</g>
+    <g data-part="closest"><rect x={0} y={388} width={pw} height={34} fill="transparent" />
+      {b.closest.filter(Boolean).length > 0 && <text x={x} y={408} fill={GREY} fontSize={15} style={{ fontFamily: SANS }}>Closest: {b.closest.filter(Boolean).join(" · ")}</text>}</g>
     <rect x={x} y={428} width={max} height={1} fill="#fff" fillOpacity={0.14} />
-    <text x={x} y={458} fill={GREY} fontSize={12} style={{ fontFamily: MONO, letterSpacing: 12 * 0.16 }}>VERDICT</text>
-    {verdict && <text x={x} y={502} fill="#fff" fontSize={fitName(verdict, 36, max)} fontWeight={800} style={{ fontFamily: COND }}>{verdict}</text>}
+    <g data-part="verdict"><rect x={0} y={436} width={pw} height={90} fill="transparent" />
+      <text x={x} y={458} fill={GREY} fontSize={12} style={{ fontFamily: MONO, letterSpacing: 12 * 0.16 }}>VERDICT</text>
+      {verdict && <text x={x} y={502} fill="#fff" fontSize={fitName(verdict, 36, max)} fontWeight={800} style={{ fontFamily: COND }}>{verdict}</text>}</g>
   </g>
 }
 export function ArcView({ b, pal, src, editing, scope }: { b: ArcBlock; pal: ClubPalette; src: string | undefined; editing: boolean; scope: string }) {
   const k = b.w / ARC_W, h = ARC_H * k, cx = b.x + b.w / 2, cy = b.y + h / 2
   return <g data-bid={b.id} transform={`${b.rot ? `rotate(${b.rot} ${cx} ${cy}) ` : ""}translate(${b.x} ${b.y}) scale(${k})`}>
-    <ArcCard b={b} pal={pal} src={src} editing={editing} scope={scope} />
     <rect width={ARC_W} height={ARC_H} fill="transparent" />
+    <ArcCard b={b} pal={pal} src={src} editing={editing} scope={scope} />
   </g>
 }
 
@@ -179,13 +187,13 @@ export function FrameView({ b, pal, src, editing, scope }: { b: FrameBlock; pal:
   const inner = arcPath(iw, ih, R, r * 0.8, e)
   return <g data-bid={b.id} transform={`translate(${b.x} ${b.y})`}>
     <defs><FoilDefs id={id} W={b.w} H={b.h} p={pal} /><clipPath id={id + "i"}><path d={inner} /></clipPath>{outlineFilter(id, 4 * k)}</defs>
+    <rect width={b.w} height={b.h} fill="transparent" />
     <path d={arcPath(b.w, b.h, R, r, 0)} fill={`url(#${id}f)`} />
     <path d={arcPath(b.w, b.h, R, r, 0)} fill={`url(#${id}s)`} />
-    <g transform={`translate(${e} ${e})`} clipPath={`url(#${id}i)`}>
+    <g transform={`translate(${e} ${e})`} clipPath={`url(#${id}i)`} data-part="photo">
       <rect width={iw} height={ih} fill={pal.a} />
       <PicIn id={id} pic={b.pic} src={src} pw={iw} ph={ih} editing={editing} silhouette={shadeOn(pal.a)} tall={1.04} />
     </g>
-    <rect width={b.w} height={b.h} fill="transparent" />
   </g>
 }
 

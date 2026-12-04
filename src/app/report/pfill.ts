@@ -70,7 +70,7 @@ export function playerFilled(f: CardFill | TopFill | VsFill | PlayerFill): boole
   switch (f.template) {
     case "card": return [!!f.p.name.trim(), !!statsOf(f.mine).length, f.pillars.some(p => p.v > 0) || !!f.verdict.trim()]
     case "top": return [!!f.title.trim(), f.players.some(p => p.name.trim()), !!f.note.trim()]
-    case "vs": return [!!f.title.trim(), !!f.a.name.trim(), !!f.b.name.trim(), !!f.winner.trim()]
+    case "vs": return [!!f.match.trim(), !!f.a.name.trim(), !!f.b.name.trim(), !!f.winner.trim()]
     case "player": return [!!f.p.name.trim(), !!f.verdict.trim(), f.pillars.some(p => p.v > 0), !!f.chip.trim(), !!f.team.trim(), f.phases.some(Boolean), f.shots.length > 0, f.matches.length > 0]
   }
 }
