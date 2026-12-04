@@ -28,7 +28,8 @@ export function handlesOf(b: Block): Handle[] {
   switch (b.kind) {
     case "photo": return ["nw", "ne", "sw", "se", "n", "s", "e", "w", "rot"]
     case "text": return ["nw", "ne", "sw", "se", "e", "w", "rot"]
-    case "pitch": return ["nw", "ne", "sw", "se"]
+    case "pitch": case "frame": case "badge": return ["nw", "ne", "sw", "se"]
+    case "arc": return ["nw", "ne", "sw", "se", "rot"]
     case "spine": case "shape": return ["nw", "ne", "sw", "se", "n", "s", "e", "w"]
     case "series": return ["nw", "ne", "sw", "se", "e", "w"]
     default: return ["nw", "ne", "sw", "se", "e", "w"]
@@ -66,6 +67,10 @@ function resized(o: Block, h: Exclude<Handle, "rot">, p: Pt, free: boolean): Blo
     case "series": return corner ? { ...o, x, y, w: o.w * f, size: Math.round(o.size * f * 10) / 10 } : { ...o, x, y: o.y, w }
     case "stats": case "story": case "timeline": case "idea": case "dial": case "cards": case "lines": return corner ? { ...o, x, y, w: o.w * f, s: o.s * f } : { ...o, x, y: o.y, w }
     case "spine": case "shape": return { ...o, x, y, w, h: hh }
+    case "arc": case "badge": return { ...o, x, y, w: o.w * f }
+    case "frame": return { ...o, x, y, w: o.w * f, h: o.h * f }
+    case "facts": case "verdict": case "pillars": case "archetype": case "fit": case "phases": case "watched": case "ranks": case "chips": case "sits":
+      return corner ? { ...o, x, y, w: o.w * f, s: o.s * f } : { ...o, x, y: o.y, w }
     case "photo": {
       if (corner) return { ...o, x, y, w, h: hh, ix: o.ix * f, iy: o.iy * f, iw: o.iw * f }
       // keep the picture still on the page: move it inside the frame by however much the frame's corner moved

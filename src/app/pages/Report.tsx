@@ -84,6 +84,9 @@ function scaleBlock(b: Block, s: number, ox: number, oy: number): Block {
     case "photo": return { ...b, x, y, w: b.w * s, h: b.h * s, ix: b.ix * s, iy: b.iy * s, iw: b.iw * s }
     case "series": return { ...b, x, y, w: b.w * s, size: b.size * s }
     case "spine": case "shape": return { ...b, x, y, w: b.w * s, h: b.h * s, ...(b.kind === "shape" ? { size: b.size * s } : {}) }
+    case "arc": case "badge": return { ...b, x, y, w: b.w * s }
+    case "frame": return { ...b, x, y, w: b.w * s, h: b.h * s }
+    case "facts": case "verdict": case "pillars": case "archetype": case "fit": case "phases": case "watched": case "ranks": case "chips": case "sits": return { ...b, x, y, w: b.w * s, s: b.s * s }
   }
 }
 const withNewIds = (b: Block): Block => (b.kind === "pitch" ? { ...b, id: newId(), marks: b.marks.map(m => ({ ...m, id: newId() })) } : { ...b, id: newId() })

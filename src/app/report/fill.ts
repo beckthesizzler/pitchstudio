@@ -1,5 +1,6 @@
 import { applyLineup, formationOf, placeFormation } from "./team"
 import { blockBox } from "./Draw"
+import { cardWriters, playerFilled, playerWriters, PLAYER_SECTION_SLOTS, reportPal, topWriters, vsWriters } from "./pfill"
 import { newId, type Block, type CardsBlock, type Fill, type FormationFill, type GameFill, type IdeaBlock, type JournalFill, type LinesBlock, type Mark, type PitchBlock, type Player, type Pt, type Report, type ShapeBlock, type TLEvent, type TLKind, type TextBlock } from "./model"
 
 /* Filling a template: the form's answers are written onto the blocks that carry a slot. Only the words and the data change,
@@ -77,6 +78,11 @@ function gameWriters(f: GameFill, r: Report): Record<string, Writer> {
     },
     dial: b => (b.kind === "dial" ? { ...b, value: f.dial, line: f.dialWhy } : b),
     report: text(f.report),
+    sits: b => {
+      if (b.kind !== "sits") return b
+      const st = sits.find(x => /^game state/i.test(x.tag.trim()))
+      return { ...b, items: pinned.map(x => ({ tag: x.tag, text: x.text })), state: st?.text ?? "", stateTag: st ? st.tag.replace(/^game state\s*[·:-]?\s*/i, "") : "" }
+    },
   }
 }
 function formationWriters(f: FormationFill, r: Report): Record<string, Writer> {
@@ -108,9 +114,12 @@ function journalWriters(f: JournalFill): Record<string, Writer> {
 
 /** Writes the answers onto every slot block that isn't locked. A block that grows (the idea) pushes the blocks under it down. */
 export function applyFill(r: Report, f: Fill, push = true): Report {
-  const writers = f.template === "game" ? gameWriters(f, r) : f.template === "formation" ? formationWriters(f, r) : journalWriters(f)
-  const blocks = r.blocks.map(b => (b.slot && !b.locked && writers[b.slot] ? writers[b.slot](b) : b))
-  return push ? reflow({ ...r, blocks, fill: f }, r) : { ...r, blocks, fill: f }
+  const writers = f.template === "game" ? gameWriters(f, r) : f.template === "formation" ? formationWriters(f, r) : f.template === "journal" ? journalWriters(f)
+    : f.template === "card" ? cardWriters(f) : f.template === "top" ? topWriters(f) : f.template === "vs" ? vsWriters(f) : playerWriters(f)
+  const map = (list: Block[]) => list.map(b => (b.slot && !b.locked && writers[b.slot] ? writers[b.slot](b) : b))
+  const pal = f.template === "card" || f.template === "top" || f.template === "vs" || f.template === "player" ? reportPal(r, f) : r.palette
+  const next: Report = { ...r, blocks: map(r.blocks), ...(r.other ? { other: map(r.other) } : {}), fill: f, palette: pal }
+  return push ? reflow(next, r) : next
 }
 
 /** When a growing block (the idea, a list of lines, the cards) gets taller or shorter, the blocks under it in the same column move by as much.
@@ -119,7 +128,7 @@ export function applyFill(r: Report, f: Fill, push = true): Report {
 export function reflow(after: Report, before: Report): Report {
   let blocks = after.blocks
   for (const a of after.blocks) {
-    if (!after.stack && a.kind !== "idea" && a.kind !== "lines" && a.kind !== "cards") continue
+    if (!after.stack && a.kind !== "idea" && a.kind !== "lines" && a.kind !== "cards" && a.kind !== "sits") continue
     const b = before.blocks.find(x => x.id === a.id)
     // a block that moved isn't growing; in a stack, one that only slid sideways (a pitch turned on its spot) still counts
     if (!b || b.y !== a.y || b.kind !== a.kind || (!after.stack && b.x !== a.x)) continue
@@ -158,12 +167,14 @@ export const SECTION_SLOTS: Record<string, string[]> = {
   ftitle: ["title"], fshapes: ["shapes", "pitchA", "pitchB", "labelA", "labelB"], fnames: ["pitchA", "pitchB"], fnote: ["note"],
   jbefore: ["home", "away", "meta", "date", "r1", "r2", "r3", "r4", "r5"], jxi: ["xi", "xilabel"], jdanger: ["danger", "watching"], jscore: ["shome", "score", "saway", "goals", "subs"],
   jcards: ["yellows", "reds", "numbers", "officials"], jverdict: ["pod", "dial", "verdict"],
+  ...PLAYER_SECTION_SLOTS,
 }
-export const lockedIn = (r: Report, section: string) => r.blocks.some(b => b.slot && b.locked && (SECTION_SLOTS[section] ?? []).includes(b.slot))
+export const lockedIn = (r: Report, section: string) => [...r.blocks, ...(r.other ?? [])].some(b => b.slot && b.locked && (SECTION_SLOTS[section] ?? []).includes(b.slot))
 /** Unlock: the section's blocks go back under the form, and take its answers again */
 export function unlock(r: Report, section: string): Report {
   const slots = new Set(SECTION_SLOTS[section] ?? [])
-  const open = { ...r, blocks: r.blocks.map(b => (b.slot && slots.has(b.slot) ? { ...b, locked: false } : b)) }
+  const un = (list: Block[]) => list.map(b => (b.slot && slots.has(b.slot) ? { ...b, locked: false } : b))
+  const open = { ...r, blocks: un(r.blocks), ...(r.other ? { other: un(r.other) } : {}) }
   return r.fill ? applyFill(open, r.fill) : open
 }
 
@@ -171,6 +182,7 @@ export function unlock(r: Report, section: string): Report {
 export function filledList(f: Fill): boolean[] {
   if (f.template === "game") return [f.home || f.away || f.score || f.meta, f.headline, f.events.length, f.lineup.some(Boolean), f.onball || f.offball || f.pattern, f.situations.some(x => x.text), f.dial !== 0 || f.dialWhy, f.report].map(Boolean)
   if (f.template === "formation") return [f.title, f.shapeA && f.shapeB, f.lineup.some(Boolean), f.note].map(Boolean)
+  if (f.template !== "journal") return playerFilled(f)
   return [f.home || f.away, f.xi.some(x => x.name), f.danger.some(d => d.name) || f.watching.some(Boolean), f.score || f.goals.some(Boolean), f.yellows || f.reds || f.numbers.some(Boolean), f.pod || f.verdict.some(Boolean)].map(Boolean)
 }
 
@@ -181,6 +193,7 @@ export function filledCount(f: Fill): [number, number] {
     return [done, 8]
   }
   if (f.template === "formation") return [[f.title, f.shapeA && f.shapeB, f.lineup.some(Boolean), f.note].filter(Boolean).length, 4]
+  if (f.template !== "journal") { const l = playerFilled(f); return [l.filter(Boolean).length, l.length] }
   return [[f.home || f.away, f.xi.some(x => x.name), f.danger.some(d => d.name) || f.watching.some(Boolean), f.score || f.goals.some(Boolean), f.yellows || f.reds || f.numbers.some(Boolean), f.pod || f.verdict.some(Boolean)].filter(Boolean).length, 6]
 }
 

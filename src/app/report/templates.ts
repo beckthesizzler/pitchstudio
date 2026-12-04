@@ -1,4 +1,4 @@
-import { DEFAULT_TEAMS, defaultRoles, newId, type Block, type FormationFill, type GameFill, type JournalFill, type Mark, type PitchBlock, type Pt, type Report, type ShapeBlock, type TextBlock } from "./model"
+import { DEFAULT_TEAMS, defaultRoles, newId, type Block, type FormationFill, type GameFill, type IdeaBlock, type JournalFill, type Mark, type PitchBlock, type Pt, type Report, type ShapeBlock, type TextBlock } from "./model"
 import { applyFill } from "./fill"
 import { blockBox } from "./Draw"
 
@@ -63,20 +63,29 @@ function gameReport(handle: string): Report {
   const opp: Mark[] = [[0.3, 0.06], [0.62, 0.04], [0.47, 0.1], [0.5, 0.19], [0.3, 0.21], [0.7, 0.24], [0.84, 0.34]].map(([u, v], i) =>
     ({ id: newId(), kind: "player", team: 1, p: [u, v], num: "", name: ["", "", "", "Gomes", "", "McGinn", ""][i] ?? "", side: "left", hi: true }))
   const pitchB: PitchBlock = slotted({ ...pitch(110, 540, 716, "full", opp, { look: "grass", crest: false, legend: false, ms: 1.25 }), teams: [{ ...t0[0], color: pal.b }, { ...t0[1], color: VILLA }] }, "pitch")
+  // the updated card (Report and Design): laid out in the 820 × 1025 design's numbers, × G
+  const G = 1600 / 820
+  const rule = (y: number): Block => ({ id: newId(), kind: "shape", x: 42 * G, y: y * G, w: 748 * G, h: 1.6 * G, shape: "box", stroke: "#1a1916", fill: "#1a1916", c2: null, pat: "solid", label: "", size: 20, dash: false })
+  const head = (x: number, y: number, t: string) => ({ ...(text(x * G, y * G, 300 * G, t, "label", 8.5 * G, "left", "a") as TextBlock), font: "mono" as const })
+  const pitchB2: PitchBlock = { ...pitchB, x: 55 * G, y: 242 * G, w: 280 * G, sq: 0.796, ms: 1.75 }
   const blocks: Block[] = [
-    slotted({ id: newId(), kind: "series", x: 110, y: 96, w: 1380, size: 21, color: "b", text: `${handle ? "@" + handle : "@HANDLE"} · GAME MODEL · Nº {n}` }, "series"),
-    slotted(lab(110, 132, 1410, "", 17, { under: "thin" }), "meta"),
-    slotted(text(110, 182, 1410, "", "title", 56, "left", "a") as TextBlock, "score"),
-    slotted({ ...(text(110, 236, 1410, "", "title", 124) as TextBlock), fit: true, under: "thick" }, "headline"),
-    slotted({ id: newId(), kind: "timeline", x: 110, y: 380, w: 1410, s: 1, events: [] }, "timeline"),
-    pitchB,
-    slotted({ id: newId(), kind: "idea", x: 880, y: 546, w: 640, s: 0.82, title: "The idea", sections: [{ heading: "On-ball structure", body: "" }, { heading: "Off-ball structure", body: "" }, { heading: "Pattern recognition", body: "" }], situations: [], pod: "", podLine: "" }, "idea"),
-    slotted({ id: newId(), kind: "dial", x: 880, y: 1404, w: 640, s: 0.9, value: 0, left: "CHAOS", right: "CONTROL", line: "" }, "dial"),
-    lab(110, 1694, 600, "The report", 17),
-    slotted(text(110, 1728, 1410, "", "text", 26) as TextBlock, "report"),
-    { ...(text(110, 1942, 1100, "Positions illustrative, drawn from match reports. Base formations from published lineups.", "text", 14, "left", "muted") as TextBlock) },
+    slotted({ id: newId(), kind: "series", x: 42 * G, y: 28 * G, w: 440 * G, size: 8.5 * G, color: "a", mono: true, text: `${handle ? "@" + handle : "@HANDLE"} · GAME MODEL · Nº {n}` }, "series"),
+    slotted({ ...lab(42 * G, 53 * G, 440 * G, "", 7 * G), font: "mono" }, "meta"),
+    slotted(text(42 * G, 82 * G, 748 * G, "", "title", 28.5 * G, "left", "a") as TextBlock, "score"),
+    slotted({ ...(text(42 * G, 117 * G, 748 * G, "", "title", 50 * G) as TextBlock), fit: true }, "headline"),
+    slotted({ id: newId(), kind: "timeline", x: 42 * G, y: 139 * G, w: 748 * G, s: 1.3, events: [], split: true }, "timeline"),
+    { id: newId(), kind: "shape", x: 42 * G, y: 230 * G, w: 306 * G, h: 366 * G, shape: "box", stroke: "#3a7444", fill: "#3a7444", c2: null, pat: "solid", label: "", size: 20, dash: false } as Block,
+    pitchB2,
+    slotted({ id: newId(), kind: "idea", x: 370 * G, y: 232 * G, w: 392 * G, title: "The idea", sections: [{ heading: "On-ball structure", body: "" }, { heading: "Off-ball structure", body: "" }, { heading: "Pattern recognition", body: "" }], situations: [], pod: "", podLine: "", only: true, s: 1.36 } as IdeaBlock, "idea"),
+    rule(606),
+    slotted({ id: newId(), kind: "sits", x: 42 * G, y: 619 * G, w: 748 * G, s: 1.38, head: "Key situations", items: [], state: "", stateTag: "" } as Block, "sits"),
+    rule(788),
+    slotted({ id: newId(), kind: "dial", x: 42 * G, y: 800 * G, w: 248 * G, s: 1.2, value: 0, left: "CHAOS", right: "CONTROL", line: "", cond: true }, "dial"),
+    head(310, 800, "The report"),
+    slotted({ ...(text(310 * G, 817 * G, 480 * G, "", "text", 13.2 * G) as TextBlock), qa: true }, "report"),
+    { ...(text(42 * G, 993 * G, 700 * G, "Positions illustrative, drawn from match reports. Base formations from published lineups.", "text", 7.2 * G, "left", "muted") as TextBlock) },
   ]
-  const r: Report = { v: 2, format: "4:5", mode: "bright", paper: "#f1eee6", story: null, glow: false, seal: "br", blocks, palette: pal, stripe: true,
+  const r: Report = { v: 2, format: "4:5", mode: "bright", paper: "#f1eee6", story: null, glow: false, seal: "tr", sealSize: 1.8, blocks, palette: pal, stripe: true, halves: true,
     roles: defaultRoles(pal), actions: { ours: "#f2c230", theirs: "#ffffff" }, issue: null, paperStyle: "plain", fill: null }
   const out = applyFill(r, SAMPLE_GAME, false)
   // the sample's own touches: Yamal's tag, the trap, and the moves behind the goals

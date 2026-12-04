@@ -5,17 +5,20 @@ import { lineupOf, placeFormation, TOP_FORMATIONS } from "./team"
 import { filledCount, filledList, lockedIn } from "./fill"
 import { dialScore, dialTilt } from "./Draw"
 import { TimelineEdit } from "./Panel"
+import { PF_CSS, playerSteps, type PlayerCtx } from "./PlayerForms"
 
 /* The Fill side of a template: a form whose answers write themselves onto the card as you type (fill.ts does the writing).
    On a computer it's one long form beside the card; on a phone, one step per screen with the card above. */
 
-type Step = { id: string; name: string; ask: string; body: ReactNode; sum?: string }
+type Step = { id: string; name: string; ask: string; body: ReactNode; sum?: string; fields?: string[] }
 export type FillFormProps = {
   report: Report; fill: Fill; set: (f: Fill, live?: boolean) => void; begin: () => void; end: () => void
   club?: string // your club, from your profile
   unlock: (section: string) => void; phone: boolean; preview: ReactNode; full: ReactNode; title: string
   onDesign: () => void; onToGame?: () => void
   onStep?: (section: string | null) => void // the section being filled: its blocks light up on the card
+  ctx?: PlayerCtx // the player templates: photos, your squads' names, your own numbers
+  focus?: { id: string; n: number } | null // a part of the card was clicked: open its section and focus its field
 }
 
 const csv = (a: string[]) => a.filter(Boolean).join(", ")
@@ -45,14 +48,15 @@ export function FillForm(P: FillFormProps) {
   // a new report starts with your club as your team
   const clubbed = useRef(false)
   useEffect(() => {
-    if (clubbed.current || !P.club || fill.template === "formation" || fill.home) return
+    if (clubbed.current || !P.club || (fill.template !== "game" && fill.template !== "journal") || fill.home) return
     clubbed.current = true
     set({ ...fill, home: P.club } as Fill, false)
   }, [P.club, fill]) // eslint-disable-line react-hooks/exhaustive-deps
-  const field = (label: string, value: string, put: (v: string) => void, o: { max?: number; ph?: string; area?: number } = {}) => (
+  const field = (label: string, value: string, put: (v: string) => void, o: { max?: number; ph?: string; area?: number; id?: string; count?: boolean } = {}) => (
     <label className="ff-field"><span>{label}</span>
-      {o.area ? <textarea className="rp-inp" rows={o.area} value={value} maxLength={o.max ?? 400} placeholder={o.ph} onFocus={begin} onBlur={end} onChange={e => put(e.target.value)} />
-        : <input className="rp-inp" value={value} maxLength={o.max ?? 80} placeholder={o.ph} onFocus={begin} onBlur={end} onChange={e => put(e.target.value)} />}
+      {o.area ? <textarea className="rp-inp" rows={o.area} value={value} maxLength={o.max ?? 400} placeholder={o.ph} data-ff={o.id} onFocus={begin} onBlur={end} onChange={e => put(e.target.value)} />
+        : <input className="rp-inp" value={value} maxLength={o.max ?? 80} placeholder={o.ph} data-ff={o.id} onFocus={begin} onBlur={end} onChange={e => put(e.target.value)} />}
+      {o.count && o.max && <small className="ff-count-k" aria-live="polite">{value.length}/{o.max}</small>}
     </label>
   )
   const chips = <T extends string>(value: T, opts: readonly T[], put: (v: T) => void, label: string) => (
@@ -62,7 +66,23 @@ export function FillForm(P: FillFormProps) {
     <div className="ff-lock"><span>Edited in Design</span><button className="rp-btn sm" onClick={() => P.unlock(section)}><Unlock size={13} /> Unlock</button></div>
   )
 
-  const steps: Step[] = fill.template === "game" ? gameSteps(fill) : fill.template === "formation" ? formationSteps(fill) : journalSteps(fill)
+  const steps: Step[] = fill.template === "game" ? gameSteps(fill) : fill.template === "formation" ? formationSteps(fill) : fill.template === "journal" ? journalSteps(fill)
+    : P.ctx ? playerSteps(fill, set as any, field, lockNote, P.ctx) : []
+  // a clicked part of the card: open the section that has its field, then focus the field
+  const boxRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!P.focus) return
+    const id = P.focus.id, i = steps.findIndex(s => (s.fields ?? []).some(p => (p.endsWith(".") ? id.startsWith(p) : id === p || id.startsWith(p + "."))))
+    if (i < 0) return
+    setOpen(i); P.onStep?.(steps[i].id)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const box = boxRef.current
+      const rank = /^(players|mine)\.(\d+)/.exec(id)
+      if (rank) box?.querySelectorAll<HTMLDetailsElement>("details[data-rank]").forEach(d => { d.open = d.dataset.rank === rank[2] })
+      const el = box?.querySelector<HTMLElement>(`[data-ff="${id}"]`) ?? box?.querySelector<HTMLElement>(`[data-ff^="${id.split(".").slice(0, 2).join(".")}"]`)
+      if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); if (el instanceof HTMLInputElement) el.select() }
+    }))
+  }, [P.focus]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function gameSteps(f: GameFill): Step[] {
     const put = (patch: Partial<GameFill>, live = true) => set({ ...f, ...patch }, live)
@@ -231,7 +251,7 @@ export function FillForm(P: FillFormProps) {
   }
   const cur = Math.min(open, steps.length - 1)
   return (
-    <div className="ff">{css}
+    <div className="ff" ref={boxRef}>{css}<style>{PF_CSS}</style>
       <div className="ff-top"><span className="ff-k">Fill it in</span><span className="ff-count">{done} of {total}</span></div>
       <div className="ff-ticks" aria-hidden="true">{doneAt.map((d, i) => <i key={i} className={d ? "on" : ""} />)}</div>
       {steps.map((s, i) => {

@@ -28,7 +28,9 @@ export function bigName(b: Block): string {
 
 export const STORY_COLOURS = ["#d7ff3c", "#ff4d5e", "#38bdf8", "#fbbf24", "#f472b6", "#a78bfa", "#22c55e", "#ffffff"]
 const TEXT_COLOURS: [string, string][] = [["ink", "Ink"], ["story", "Story"], ["muted", "Quiet"], ["#ffffff", "White"]]
-export const NAMES: Record<Block["kind"], string> = { text: "Text", pitch: "Pitch", stats: "Key stats", story: "Story", photo: "Photo", series: "Series line", timeline: "Timeline", idea: "The idea", dial: "Balance dial", cards: "Player cards", lines: "Lines", spine: "Spine", shape: "Shape" }
+export const NAMES: Record<Block["kind"], string> = { text: "Text", pitch: "Pitch", stats: "Key stats", story: "Story", photo: "Photo", series: "Series line", timeline: "Timeline", idea: "The idea", dial: "Balance dial", cards: "Player cards", lines: "Lines", spine: "Spine", shape: "Shape",
+  arc: "Card", frame: "Photo frame", facts: "Name and facts", verdict: "Verdict", pillars: "5 Pillars", archetype: "Archetype", fit: "Does he fit?", phases: "Phases", watched: "Matches watched",
+  ranks: "The list", badge: "VS badge", chips: "Shape chips", sits: "Key situations" }
 /** The palettes to start from: [name, primary, secondary, accent]. "Your colours" comes from your Creator Card. */
 const MONO: [string, string, string, string] = ["Mono", "#121316", "#6b6e76", "#e9b949"]
 /** Inks for hand-written words and drawn lines */

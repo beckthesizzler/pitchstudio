@@ -7,6 +7,9 @@ import {
   type KitPat, type Pt, type Report, type StatsBlock, type StoryBlock, type TextBlock, type Zone,
   type SeriesBlock, type TimelineBlock, type IdeaBlock, type DialBlock, type CardsBlock, type LinesBlock, type SpineBlock, type ShapeBlock,
 } from "./model"
+import { EXAMPLE_PIC } from "./model"
+import { ArcView, ArchetypeView, BadgeView, ChipsView, FactsView, FitView, FrameView, PhasesView, PillarsView, RanksView, SitsView, VerdictView, WatchedView,
+  ARC_H, ARC_W, archetypeHeight, chipsHeight, factsHeight, fitHeight, phasesHeight, pillarsHeight, ranksHeight, sitsHeight, verdictHeight, watchedHeight } from "./cards"
 
 /* How a report is drawn: one svg, the same in the editor, in the export and in the list of reports.
    k is the report's width over 1600, so lines and type keep their weight at every format. */
@@ -111,6 +114,7 @@ export const TEXT_STYLES = {
 /** A text block's look: its style, written by hand (Kalam) when its font says so */
 export function styleOf(t: TextBlock) {
   const st = TEXT_STYLES[t.style]
+  if (t.font === "mono") return { weight: 400, family: "JetBrains Mono", css: MONO, lh: 1.4, upper: t.style !== "text", sp: t.style === "text" ? 0 : 0.14 }
   return t.font === "hand" ? { weight: t.style === "text" ? 400 : 700, family: "Kalam", css: HANDF, lh: t.style === "title" ? 1.05 : 1.3, upper: st.upper, sp: t.style === "label" ? 0.06 : 0 } : st
 }
 /** The size a fitted line is drawn at: as set, or smaller until the line fits the width */
@@ -121,10 +125,49 @@ export function fitSize(t: TextBlock) {
   const w = at(t.size)
   return w <= t.w || w <= 0 ? t.size : Math.max(8, Math.floor(t.size * (t.w / w) * 100) / 100)
 }
+/** The Report's questions (Beck's own, from Game Model Nº 02): a sentence that starts with one starts a new line, the question in bold */
+export const QUESTIONS = ["What were we trying to achieve?", "Could we maximise our influence on the game?", "Did we?", "How?", "Retain", "Add"]
+export function qaParts(text: string): { q: string; a: string }[] {
+  const out: { q: string; a: string }[] = [], src = text.replace(/\s+/g, " ").trim()
+  const at: { i: number; q: string }[] = []
+  for (const q of QUESTIONS) {
+    let from = 0
+    while (from < src.length) {
+      const i = src.indexOf(q, from)
+      if (i < 0) break
+      const before = src.slice(0, i).trimEnd()
+      if ((i === 0 || /[.?!]$/.test(before)) && !at.some(x => i >= x.i && i < x.i + x.q.length)) at.push({ i, q })
+      from = i + q.length
+    }
+  }
+  at.sort((a, b) => a.i - b.i)
+  if (!at.length || at[0].i > 0) out.push({ q: "", a: src.slice(0, at.length ? at[0].i : src.length).trim() })
+  at.forEach((x, k) => out.push({ q: x.q, a: src.slice(x.i + x.q.length, k + 1 < at.length ? at[k + 1].i : src.length).trim() }))
+  return out.filter(p => p.q || p.a)
+}
+/** Wrapped to the narrowest width that keeps the same number of lines, so the last line is never a word or two alone */
+export function balancedWrap(text: string, font: string, w: number, sp = 0) {
+  const full = wrap(text, font, w, sp)
+  if (full.length < 2) return full
+  let lo = w * 0.4, hi = w
+  for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (wrap(text, font, mid, sp).length > full.length) lo = mid; else hi = mid }
+  return wrap(text, font, hi, sp)
+}
+/** The Report's lines: each question's line wrapped on its own, the question's words bold. bold: how many characters of the line are the question */
+function qaLines(t: TextBlock, size: number) {
+  const lines: { text: string; bold: number }[] = [], reg = `400 ${size}px "Inter"`
+  for (const p of qaParts(t.text)) {
+    const full = p.q ? p.q + (p.a ? " " + p.a : "") : p.a
+    balancedWrap(full, reg, t.w).forEach((l, i) => lines.push({ text: l, bold: i === 0 && p.q ? Math.min(l.length, p.q.length) : 0 }))
+  }
+  return lines
+}
 export function textLines(t: TextBlock) {
   const st = styleOf(t), size = fitSize(t), words = st.upper ? t.text.toUpperCase() : t.text
   if (t.fit) return [words.split(NL).join(" ")]
-  return wrap(words, `${st.weight} ${size}px "${st.family}"`, t.w, size * st.sp)
+  if (t.qa) return qaLines(t, size).map(l => l.text)
+  const font = `${st.weight} ${size}px "${st.family}"`
+  return t.balance ? balancedWrap(words, font, t.w, size * st.sp) : wrap(words, font, t.w, size * st.sp)
 }
 const ruleH = (t: TextBlock) => (t.under === "thin" ? 12 + 1 : t.under === "thick" ? 12 + 4 : 0) * (t.size / Math.max(1, t.size))
 export const textHeight = (t: TextBlock) => Math.max(1, textLines(t).length) * fitSize(t) * styleOf(t).lh + ruleH(t)
@@ -154,7 +197,8 @@ function TextView({ t: t0, p }: { t: TextBlock; p: Pal }) {
       {plate && spans(title ? { top: t.size * 0.84, bottom: t.size * 0.12, padX: t.size * 0.18 } : { top: t.size * 0.95, bottom: t.size * 0.25, padX: t.size * 0.3 }, plate, "p")}
       <text x={ax} y={t.y} textAnchor={t.align === "center" ? "middle" : t.align === "right" ? "end" : "start"} fill={marker ? p.ink : fill} fontSize={t.size} fontWeight={st.weight}
         style={{ fontFamily: st.css, letterSpacing: t.size * st.sp }}>
-        {lines.map((l, i) => <tspan key={i} x={ax} dy={i === 0 ? t.size * 0.88 : lh}>{l || " "}</tspan>)}
+        {t.qa ? qaLines(t0, t.size).map((l, i) => <tspan key={i} x={ax} dy={i === 0 ? t.size * 0.88 : lh}>{l.bold ? <><tspan fontWeight={700}>{l.text.slice(0, l.bold)}</tspan>{l.text.slice(l.bold)}</> : l.text || " "}</tspan>)
+          : lines.map((l, i) => <tspan key={i} x={ax} dy={i === 0 ? t.size * 0.88 : lh}>{l || " "}</tspan>)}
       </text>
       {t.under === "thin" && <rect x={t.x} y={ruleY} width={t.w} height={1} fill={p.ink} fillOpacity={0.2} />}
       {t.under === "thick" && <rect x={t.x} y={ruleY} width={t.w} height={4} fill={p.ink} />}
@@ -223,6 +267,7 @@ function PitchView({ b, p, k, brand, logo, scope }: { b: PitchBlock; p: Pal; k: 
   })() : null
   // grass: mowing stripes in two greens, a little beyond the lines
   const lawn = turf ? (() => {
+    if (b.turf) return <path d={pathOf([M(-3, -3), M(71, -3), M(71, L + 3), M(-3, L + 3)], true)} fill={b.turf} />
     const bands = Math.round(L / 5.25), out: ReactNode[] = []
     for (let i = 0; i < bands; i++) {
       const y0 = i === 0 ? -3 : i * L / bands, y1 = i === bands - 1 ? L + 3 : (i + 1) * L / bands
@@ -277,6 +322,8 @@ function PitchView({ b, p, k, brand, logo, scope }: { b: PitchBlock; p: Pal; k: 
       const q = P([m.p[0] + ex * m.r[0], m.p[1] + ey * m.r[1]]); pts.push([q[0], q[1]])
     }
     const col = m.hi ? p.story : p.ctx, c = P(m.p)
+    if (m.fill) return <g key={m.id} data-mid={m.id}><path d={pathOf(pts, true)} fill={m.fill} fillOpacity={0.88} />
+      {m.label && <text x={c[0]} y={c[1]} textAnchor="middle" dominantBaseline="central" fill={p.ink} fontSize={15 * sz(c[2])} fontWeight={700} style={{ fontFamily: SANS }}>{m.label.toUpperCase()}</text>}</g>
     return (
       <g key={m.id} data-mid={m.id}>
         <path d={pathOf(pts, true)} fill={col} fillOpacity={m.hi ? (p.cased ? 0.32 : 0.12) : 0.1} stroke={m.hi && p.cased ? p.ink : col} strokeOpacity={m.hi && p.cased ? 0.55 : 0.9}
@@ -478,8 +525,8 @@ function PhotoView({ b, p, k, src, editing, scope }: { b: PhotoBlock; p: Pal; k:
           <circle cx={cx} cy={cy - g * 0.55} r={g * 0.26} />
           <path d={`M${cx - g * 0.52},${cy + g * 0.42} C${cx - g * 0.52},${cy - g * 0.08} ${cx - g * 0.3},${cy - g * 0.2} ${cx},${cy - g * 0.2} C${cx + g * 0.3},${cy - g * 0.2} ${cx + g * 0.52},${cy - g * 0.08} ${cx + g * 0.52},${cy + g * 0.42} Z`} />
         </g>
-        <text x={cx} y={ty} textAnchor="middle" dominantBaseline="hanging" fill={p.muted} fontSize={fs} fontWeight={600} style={{ fontFamily: SANS }}>Paste a player here</text>
-        <text x={cx} y={ty + fs * 1.45} textAnchor="middle" dominantBaseline="hanging" fill={p.muted} fillOpacity={0.7} fontSize={fs * 0.8} fontWeight={500} style={{ fontFamily: SANS }}>Ctrl V, drop or double-click</text>
+        <text x={cx} y={ty} textAnchor="middle" dominantBaseline="hanging" fill={p.muted} fontSize={fs} fontWeight={600} style={{ fontFamily: SANS }}>{b.tag ? "Add a Game Shot" : "Paste a player here"}</text>
+        <text x={cx} y={ty + fs * 1.45} textAnchor="middle" dominantBaseline="hanging" fill={p.muted} fillOpacity={0.7} fontSize={fs * 0.8} fontWeight={500} style={{ fontFamily: SANS }}>{b.tag ? "From your Live Analysis, or upload one" : "Ctrl V, drop or double-click"}</text>
       </>}
     </g>
   }
@@ -513,6 +560,9 @@ function PhotoView({ b, p, k, src, editing, scope }: { b: PhotoBlock; p: Pal; k:
             transform={b.flip ? `translate(${2 * (b.x + b.ix) + b.iw} 0) scale(-1 1)` : undefined} />
         </g>
       </g>
+      {b.tag && (() => { const fs = 10 * (b.w / 340) / 2 * 2, tw = textWidth(b.tag.toUpperCase(), `400 ${fs}px "JetBrains Mono"`, fs * 0.16) + fs * 1.6
+        return <g><rect x={b.x + fs} y={b.y + fs} width={tw} height={fs * 2.2} rx={fs * 0.4} fill="#14161a" fillOpacity={0.92} />
+          <text x={b.x + fs * 1.8} y={b.y + fs * 2.1} dominantBaseline="central" fill="#fff" fontSize={fs} style={{ fontFamily: MONO, letterSpacing: fs * 0.16 }}>{b.tag.toUpperCase()}</text></g> })()}
       <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="transparent" />
     </g>
   )
@@ -522,8 +572,9 @@ function PhotoView({ b, p, k, src, editing, scope }: { b: PhotoBlock; p: Pal; k:
 /* ── the series line ── */
 export const seriesHeight = (b: SeriesBlock) => b.size * 1.2
 function SeriesView({ b, p }: { b: SeriesBlock; p: Pal }) {
+  const right = b.align === "right"
   return <g data-bid={b.id}>
-    <text x={b.x} y={b.y + b.size * 0.92} fill={colourOf(b.color, p)} fontSize={b.size} fontWeight={700} style={{ fontFamily: SANS, letterSpacing: b.size * 0.18 }}>{seriesText(b.text, p)}</text>
+    <text x={right ? b.x + b.w : b.x} y={b.y + b.size * 0.92} textAnchor={right ? "end" : "start"} fill={colourOf(b.color, p)} fontSize={b.size} fontWeight={b.mono ? 400 : 700} style={{ fontFamily: b.mono ? MONO : SANS, letterSpacing: b.size * (b.mono ? 0.16 : 0.18) }}>{seriesText(b.text, p)}</text>
     <rect x={b.x} y={b.y} width={b.w} height={seriesHeight(b)} fill="transparent" />
   </g>
 }
@@ -537,25 +588,25 @@ function TimelineView({ b, p }: { b: TimelineBlock; p: Pal }) {
   const col = (k: string) => (k === "goal" ? p.pa : k === "red" ? "#d7261e" : null)
   return <g data-bid={b.id}>
     <rect x={b.x} y={b.y} width={b.w} height={timelineHeight(b)} fill="transparent" />
-    <text x={b.x} y={b.y + 14 * s} fill={p.muted} fontSize={14 * s} fontWeight={600} style={{ fontFamily: SANS, letterSpacing: 14 * s * 0.16 }}>GAME STATE</text>
+    {!b.split && <text x={b.x} y={b.y + 14 * s} fill={p.muted} fontSize={14 * s} fontWeight={600} style={{ fontFamily: SANS, letterSpacing: 14 * s * 0.16 }}>GAME STATE</text>}
     <rect x={b.x} y={ly - 1.5 * s} width={b.w} height={3 * s} fill={p.ink} fillOpacity={0.85} />
-    <text x={b.x} y={ly + 34 * s} fill={p.muted} fontSize={13 * s} fontWeight={600} style={{ fontFamily: MONO }}>0'</text>
-    <text x={b.x + b.w} y={ly + 34 * s} textAnchor="end" fill={p.muted} fontSize={13 * s} fontWeight={600} style={{ fontFamily: MONO }}>{end}'</text>
+    <text x={b.x} y={b.split ? ly - 14 * s : ly + 34 * s} fill={p.muted} fontSize={(b.split ? 17 : 13) * s} fontWeight={600} style={{ fontFamily: b.split ? SANS : MONO }}>0'</text>
+    <text x={b.x + b.w} y={b.split ? ly - 14 * s : ly + 34 * s} textAnchor="end" fill={p.muted} fontSize={(b.split ? 17 : 13) * s} fontWeight={600} style={{ fontFamily: b.split ? SANS : MONO }}>{end}'</text>
     <g transform={`translate(${X(45)} ${ly}) rotate(45)`}><rect x={-7 * s} y={-7 * s} width={14 * s} height={14 * s} fill={p.bg} stroke={p.ink} strokeWidth={2.4 * s} /></g>
-    {!ev.some(e => e.min === 45 && e.kind !== "goal") && <text x={X(45)} y={ly + 34 * s} textAnchor="middle" fill={p.muted} fontSize={13 * s} fontWeight={700} style={{ fontFamily: MONO }}>HT</text>}
+    {!b.split && !ev.some(e => e.min === 45 && e.kind !== "goal") && <text x={X(45)} y={ly + 34 * s} textAnchor="middle" fill={p.muted} fontSize={13 * s} fontWeight={700} style={{ fontFamily: MONO }}>HT</text>}
     {(() => { const last = { up: -1e9, down: -1e9 }; return ev.map(e => {
       const x = X(e.min), c = col(e.kind), ht = e.min === 45 && e.kind !== "goal", label = `${ht ? "HT" : e.min + "'"} ${e.label}`.trim()
       const lw = textWidth(label, `600 ${lfs}px "Inter"`), lx = Math.min(b.x + b.w - lw / 2, Math.max(b.x + lw / 2, x))
-      let up = e.kind === "goal" || e.kind === "red"
-      if (lx - lw / 2 < (up ? last.up : last.down) + 14 * s) up = !up
+      let up = b.split ? !(e.kind === "goal" || e.kind === "red") : e.kind === "goal" || e.kind === "red"
+      if (!b.split && lx - lw / 2 < (up ? last.up : last.down) + 14 * s) up = !up
       if (up) last.up = lx + lw / 2; else last.down = lx + lw / 2
       return { e, x, c, label, lx, up }
     }) })().map(({ e, x, c, label, lx, up }, i) => {
       return <g key={i}>
-        <line x1={x} y1={ly} x2={x} y2={up ? ly - 22 * s : ly + 22 * s} stroke={p.ink} strokeOpacity={0.35} strokeWidth={1.4 * s} />
+        {!b.split && <line x1={x} y1={ly} x2={x} y2={up ? ly - 22 * s : ly + 22 * s} stroke={p.ink} strokeOpacity={0.35} strokeWidth={1.4 * s} />}
         {e.min === 45 && e.kind !== "goal" ? <g transform={`translate(${x} ${ly}) rotate(45)`}><rect x={-8 * s} y={-8 * s} width={16 * s} height={16 * s} fill={c ?? p.bg} stroke={c ?? p.ink} strokeWidth={2.4 * s} /></g>
           : <circle cx={x} cy={ly} r={9 * s} fill={c ?? p.bg} stroke={c ?? p.ink} strokeWidth={2.4 * s} />}
-        <text x={lx} y={up ? ly - 28 * s : ly + 30 * s + lfs * 0.8} textAnchor="middle" fill={p.ink} fontSize={lfs} fontWeight={600} style={{ fontFamily: SANS }}>{label}</text>
+        <text x={lx} y={b.split ? (up ? ly - 16 * s : ly + 10 * s + lfs * 0.8) : up ? ly - 28 * s : ly + 30 * s + lfs * 0.8} textAnchor="middle" fill={p.ink} fontSize={lfs} fontWeight={600} style={{ fontFamily: SANS }}>{label}</text>
       </g>
     })}
   </g>
@@ -569,8 +620,8 @@ function ideaLayout(b: IdeaBlock) {
     const lines = wrap(q.body, `400 ${bfs}px "Inter"`, b.w)
     rows.push({ kind: "sec", y, lines, i }); y += 26 * s + lines.length * bfs * 1.4 + 18 * s
   })
-  if (b.situations.length) { rows.push({ kind: "cap", y, lines: ["KEY SITUATIONS"], i: 0 }); y += 34 * s }
-  b.situations.forEach((q, i) => {
+  if (b.situations.length && !b.only) { rows.push({ kind: "cap", y, lines: ["KEY SITUATIONS"], i: 0 }); y += 34 * s }
+  if (!b.only) b.situations.forEach((q, i) => {
     const lines = wrap(q.text, `400 ${tfs}px "Inter"`, b.w - 40 * s)
     rows.push({ kind: "sit", y, lines, i }); y += 24 * s + lines.length * tfs * 1.38 + 14 * s
   })
@@ -624,8 +675,9 @@ function DialView({ b, p, scope }: { b: DialBlock; p: Pal; scope: string }) {
   return <g data-bid={b.id}>
     <rect x={b.x} y={b.y} width={b.w} height={dialHeight(b)} fill="transparent" />
     <defs><linearGradient id={gid} x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor={p.pa} /><stop offset="1" stopColor={p.pb} /></linearGradient></defs>
-    <text x={b.x} y={b.y + 14 * s} fill={p.muted} fontSize={14 * s} fontWeight={700} style={{ fontFamily: SANS, letterSpacing: 14 * s * 0.16 }}>BALANCE RATING</text>
-    <text x={b.x} y={b.y + 104 * s} fill={p.ink} fontSize={84 * s} style={{ fontFamily: ANTON }}>{dialScore(b.value)}<tspan fontSize={40 * s} fill={p.muted}>/10</tspan></text>
+    {b.cond ? <text x={b.x} y={b.y + 14 * s} fill={p.pa} fontSize={13 * s} style={{ fontFamily: MONO, letterSpacing: 13 * s * 0.16 }}>BALANCE RATING</text>
+      : <text x={b.x} y={b.y + 14 * s} fill={p.muted} fontSize={14 * s} fontWeight={700} style={{ fontFamily: SANS, letterSpacing: 14 * s * 0.16 }}>BALANCE RATING</text>}
+    <text x={b.x} y={b.y + 104 * s} fill={p.ink} fontSize={(b.cond ? 100 : 84) * s} fontWeight={b.cond ? 800 : undefined} style={{ fontFamily: b.cond ? COND : ANTON }}>{dialScore(b.value)}<tspan fontSize={40 * s} fill={p.muted}>/10</tspan></text>
     <rect x={b.x} y={by} width={b.w} height={bh} rx={bh / 2} fill={`url(#${gid})`} />
     <rect x={b.x + b.w / 2 - 1 * s} y={by - 6 * s} width={2 * s} height={bh + 12 * s} fill={p.ink} fillOpacity={0.5} />
     <g data-needle={b.id} style={{ cursor: "ew-resize" }}>
@@ -730,17 +782,31 @@ export function blockBox(b: Block): { x: number; y: number; w: number; h: number
     case "dial": return { x: b.x, y: b.y, w: b.w, h: dialHeight(b), rot: 0 }
     case "cards": return { x: b.x, y: b.y, w: b.w, h: cardsHeight(b), rot: 0 }
     case "lines": return { x: b.x, y: b.y, w: b.w, h: linesHeight(b), rot: 0 }
-    case "spine": case "shape": return { x: b.x, y: b.y, w: b.w, h: b.h, rot: 0 }
+    case "spine": case "shape": case "frame": return { x: b.x, y: b.y, w: b.w, h: b.h, rot: 0 }
+    case "arc": return { x: b.x, y: b.y, w: b.w, h: b.w * ARC_H / ARC_W, rot: b.rot }
+    case "facts": return { x: b.x, y: b.y, w: b.w, h: factsHeight(b), rot: 0 }
+    case "verdict": return { x: b.x, y: b.y, w: b.w, h: verdictHeight(b), rot: 0 }
+    case "pillars": return { x: b.x, y: b.y, w: b.w, h: pillarsHeight(b), rot: 0 }
+    case "archetype": return { x: b.x, y: b.y, w: b.w, h: archetypeHeight(b), rot: 0 }
+    case "fit": return { x: b.x, y: b.y, w: b.w, h: fitHeight(b), rot: 0 }
+    case "phases": return { x: b.x, y: b.y, w: b.w, h: phasesHeight(b), rot: 0 }
+    case "watched": return { x: b.x, y: b.y, w: b.w, h: watchedHeight(b), rot: 0 }
+    case "ranks": return { x: b.x, y: b.y, w: b.w, h: ranksHeight(b), rot: 0 }
+    case "badge": return { x: b.x, y: b.y, w: b.w, h: b.w, rot: 0 }
+    case "chips": return { x: b.x, y: b.y, w: b.w, h: chipsHeight(b), rot: 0 }
+    case "sits": return { x: b.x, y: b.y, w: b.w, h: sitsHeight(b), rot: 0 }
   }
 }
+/** A picture's address to draw: an example that ships with PitchStudio as it is, a photo of yours from the downloaded media */
+export const picSrc = (src: string, media: Record<string, string>) => (!src ? undefined : EXAMPLE_PIC.test(src) ? src : media[src])
 
 /* ── the seal, in any corner ── */
-function Seal({ brand, handle, logo, corner, W, H, k }: { brand: Brand; handle: string; logo: string | null; corner: Report["seal"]; W: number; H: number; k: number }) {
-  const sc = 1.3 * k
+function Seal({ brand, handle, logo, corner, W, H, k, size = 1 }: { brand: Brand; handle: string; logo: string | null; corner: Report["seal"]; W: number; H: number; k: number; size?: number }) {
+  const sc = 1.3 * k * size
   const words = (handle ? textWidth("@" + handle, `700 17px "Barlow Condensed"`, 17 * 0.04) : 0) + (brand.madeWith ? textWidth("made with PitchStudio", `500 12px "Inter"`, 12 * 0.02) + (handle ? 9 : 0) : 0)
   const w = (handle || brand.madeWith ? words + 48 : 34) + 14
   const left = corner === "bl" || corner === "tl", top = corner === "tr" || corner === "tl"
-  const x = left ? 20 * k + w * sc : W - 20 * k, y = top ? 20 * k + 42 * sc : H - 20 * k
+  const m = (size > 1 ? 44 : 20) * k, x = left ? m + w * sc : W - m, y = top ? m + 42 * sc : H - m
   return <g data-seal="1" transform={`translate(${x},${y}) scale(${sc})`} style={{ pointerEvents: "none" }}><CreatorSeal brand={brand} handle={handle} logo={logo} pill="rgba(0,0,0,0.66)" /></g>
 }
 
@@ -756,12 +822,16 @@ export function ReportView({ report, brand, handle, logo, media, editing = false
   const scope = clean(useId()) // ids inside this drawing stay unique when several reports are on the page
   const [W, H] = SIZES[report.format], k = W / 1600, p = palette(report, brand, issueText(report.issue ?? issue), handle)
   const dot = 18 * k
+  const club = { a: p.pa, b: p.pb, c: p.pc }, ink = { ink: p.ink, muted: p.muted, a: p.pa, rule: p.bright ? "#d6d0c2" : "rgba(255,255,255,0.16)" }
   return (
     <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width={width === "auto" ? undefined : width} height="100%" style={{ display: "block", width: width === "auto" ? "auto" : undefined }} data-report={report.format} xmlns="http://www.w3.org/2000/svg">
       <rect width={W} height={H} fill={p.bg} />
       {report.paperStyle === "dotted" && <><defs><pattern id={"pd" + scope} width={dot} height={dot} patternUnits="userSpaceOnUse"><circle cx={dot / 2} cy={dot / 2} r={1.1 * k} fill={p.muted} fillOpacity={0.45} /></pattern></defs><rect width={W} height={H} fill={`url(#pd${scope})`} /></>}
       {report.paperStyle === "lined" && <><defs><pattern id={"pl" + scope} width={W} height={34 * k} patternUnits="userSpaceOnUse"><rect y={34 * k - 1.2 * k} width={W} height={1.2 * k} fill={p.muted} fillOpacity={0.3} /></pattern></defs><rect width={W} height={H} fill={`url(#pl${scope})`} /></>}
-      {report.stripe && <><rect x={0} y={0} width={12 * k} height={H} fill={p.pb} /><rect x={12 * k} y={0} width={12 * k} height={H} fill={p.pa} /></>}
+      {report.backdrop === "studio" && <><defs><radialGradient id={"bd" + scope} gradientUnits="userSpaceOnUse" cx={W / 2} cy={H * 0.35} r={W * 1.2} gradientTransform={`translate(${W / 2} ${H * 0.35}) scale(1 ${(H * 0.7) / (W * 1.2)}) translate(${-W / 2} ${-H * 0.35})`}>
+        <stop offset="0" stopColor="#24262d" /><stop offset="1" stopColor="#0e0f12" /></radialGradient></defs><rect width={W} height={H} fill={`url(#bd${scope})`} /></>}
+      {report.stripe && (report.halves ? <><rect x={0} y={0} width={24 * k} height={H / 2} fill={p.pa} /><rect x={0} y={H / 2} width={24 * k} height={H / 2} fill={p.pb} /></>
+        : <><rect x={0} y={0} width={12 * k} height={H} fill={p.pb} /><rect x={12 * k} y={0} width={12 * k} height={H} fill={p.pa} /></>)}
       {report.glow && <g>
         <defs><radialGradient id={"rg" + scope} cx="0.5" cy="0.36" r="0.75"><stop offset="0" stopColor={p.story} stopOpacity={p.bright ? 0.22 : 0.2} /><stop offset="0.6" stopColor={p.story} stopOpacity={0.04} /><stop offset="1" stopColor={p.story} stopOpacity={0} /></radialGradient></defs>
         <rect width={W} height={H} fill={`url(#rg${scope})`} />
@@ -772,7 +842,7 @@ export function ReportView({ report, brand, handle, logo, media, editing = false
           case "pitch": return <PitchView key={b.id} b={b} p={p} k={k} brand={brand} logo={logo} scope={scope} />
           case "stats": return <StatsView key={b.id} b={b} p={p} />
           case "story": return <StoryView key={b.id} b={b} p={p} />
-          case "photo": return <PhotoView key={b.id} b={b} p={p} k={k} src={b.src ? media[b.src] : undefined} editing={editing} scope={scope} />
+          case "photo": return <PhotoView key={b.id} b={b} p={p} k={k} src={picSrc(b.src, media)} editing={editing} scope={scope} />
           case "series": return <SeriesView key={b.id} b={b} p={p} />
           case "timeline": return <TimelineView key={b.id} b={b} p={p} />
           case "idea": return <IdeaView key={b.id} b={b} p={p} />
@@ -781,9 +851,22 @@ export function ReportView({ report, brand, handle, logo, media, editing = false
           case "lines": return <LinesView key={b.id} b={b} p={p} />
           case "spine": return <SpineView key={b.id} b={b} p={p} scope={scope} />
           case "shape": return <ShapeView key={b.id} b={b} p={p} scope={scope} />
+          case "arc": return <ArcView key={b.id} b={b} pal={b.pal ?? club} src={picSrc(b.pic.src, media)} editing={editing} scope={scope} />
+          case "frame": return <FrameView key={b.id} b={b} pal={b.pal ?? club} src={picSrc(b.pic.src, media)} editing={editing} scope={scope} />
+          case "facts": return <FactsView key={b.id} b={b} c={ink} />
+          case "verdict": return <VerdictView key={b.id} b={b} />
+          case "pillars": return <PillarsView key={b.id} b={b} c={ink} />
+          case "archetype": return <ArchetypeView key={b.id} b={b} c={ink} />
+          case "fit": return <FitView key={b.id} b={b} c={ink} />
+          case "phases": return <PhasesView key={b.id} b={b} c={ink} />
+          case "watched": return <WatchedView key={b.id} b={b} c={ink} />
+          case "ranks": return <RanksView key={b.id} b={b} c={ink} />
+          case "badge": return <BadgeView key={b.id} b={b} />
+          case "chips": return <ChipsView key={b.id} b={b} c={ink} />
+          case "sits": return <SitsView key={b.id} b={b} c={{ ...ink, strip: p.bright ? "#e6e1d4" : "rgba(255,255,255,0.08)", bg: p.bg }} />
         }
       })}
-      <Seal brand={brand} handle={handle} logo={logo} corner={report.seal} W={W} H={H} k={k} />
+      <Seal brand={brand} handle={handle} logo={logo} corner={report.seal} W={W} H={H} k={k} size={report.sealSize ?? 1} />
       {children}
     </svg>
   )
