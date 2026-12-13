@@ -9,8 +9,9 @@ import { issueLabel } from "../lib/issues"
 import { reportError, track } from "../lib/telemetry"
 import { Mark as PSMark } from "../brand/Mark"
 import { readBrand, DEFAULT_BRAND, type Brand } from "../brand/brand"
-import { ReportView } from "../report/Draw"
-import { readReport } from "../report/model"
+import { readDoc } from "../rd/model"
+import { Thumb } from "../rd/Thumb"
+import { PAGE_CSS } from "../rd/page"
 import { downloadShot } from "../analysis/model"
 import { DropThumb, BOARD_CARD_COLS, boardCardOf } from "../App"
 import { ACCENT_SOLID, ACCENT_INK, TEXT_MUTED, TEXT_PRIMARY, SURFACE_BASE, SURFACE_1, SURFACE_2, DS_BORDER } from "../theme"
@@ -27,7 +28,7 @@ const KIND_ICON: Record<Kind, React.ReactNode> = { board: <LayoutDashboard size=
 const MAKE = [
   { name: "Tactics board", what: "Players, moves and steps", href: "/board", icon: <LayoutDashboard size={16} /> },
   { name: "Live analysis", what: "Freeze a moment and draw", href: "/analysis", icon: <ImageIcon size={16} /> },
-  { name: "Match report", what: "The game on one card", href: "/report", icon: <FileText size={16} /> },
+  { name: "Report and Design", what: "A match, a player or an idea", href: "/report", icon: <FileText size={16} /> },
   { name: "Dump & Arrange", what: "Pin ideas, arrange them freely", href: "/braindump", icon: <Sprout size={16} /> },
 ]
 const TREE_COLORS: Record<string, string> = { yellow: "#f7e36a", pink: "#f58cb4", peach: "#f9b27e", orange: "#f6a04a", lime: "#c8e86c", aqua: "#88dde0", teal: "#5ec6cb", lilac: "#c6b6fb" }
@@ -119,9 +120,11 @@ export default function ShelfPage() {
         out.push({ key: "analysis:" + row.id, kind: "analysis", id: row.id, name, no: 0, updated: row.updated_at, href: `/analysis?item=${row.id}`, thumb: <ShotThumb path={row.cover_path ?? null} /> })
       }
       for (const row of r.data ?? []) {
-        const rep = readReport(row.data, u.id), no = Number(row.data?.issueNo) || 0
-        out.push({ key: "report:" + row.id, kind: "report", id: row.id, name: listName("Report", row.title, row.updated_at), no, updated: row.updated_at, href: `/report?open=${row.id}`,
-          thumb: <div style={{ width: "100%", height: "100%", display: "flex", justifyContent: "center", background: "#16181d", pointerEvents: "none" }}><ReportView report={rep} brand={br} handle={h} logo={null} media={{}} width="auto" /></div> })
+        // Report and Design pieces only (the old Match Report's are kept in the account but not shown), and nothing in the Bin
+        const doc = readDoc(row.data)
+        if (!doc || doc.binnedAt) continue
+        out.push({ key: "report:" + row.id, kind: "report", id: row.id, name: listName("Report", row.title, row.updated_at), no: 0, updated: row.updated_at, href: `/report?open=${row.id}`,
+          thumb: <div style={{ width: "100%", height: "100%", display: "flex", justifyContent: "center", background: "#16181d", pointerEvents: "none", overflow: "hidden" }}><style>{PAGE_CSS}</style><Thumb doc={doc} w={200} handle={h || "you"} brand={{ color: br.color, color2: br.color2 ?? "#1d4ed8", logo: br.logo, initial: (h[0] ?? "Y").toUpperCase() }} /></div> })
       }
       const notes: any[] = n.error ? [] : n.data ?? []
       for (const t of notes.filter(x => x.kind === "tree" && !x.parent_id)) {

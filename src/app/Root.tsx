@@ -14,7 +14,7 @@ const ProfilePage = lazy(() => import("./pages/Profile"))
 const GoodbyePage = lazy(() => import("./pages/AccountData").then(m => ({ default: m.GoodbyePage })))
 const TacticsBoard = lazy(() => import("./App")) // only downloaded when someone opens the Tactics Board
 const AnalysisPage = lazy(() => import("./pages/Analysis")) // only downloaded when someone opens Live Game Analysis
-const ReportPage = lazy(() => import("./pages/Report")) // only downloaded when someone opens Match Report
+const ReportPage = lazy(() => import("./rd/ReportDesign")) // only downloaded when someone opens Report and Design
 const BrainDumpPage = lazy(() => import("./pages/BrainDump")) // only downloaded when someone opens Brain Dump
 const ShelfPage = lazy(() => import("./pages/Shelf")) // only downloaded when someone opens their shelf
 const PublicCardPage = lazy(() => import("./pages/PublicCard")) // a creator's public card, open to anyone
@@ -115,11 +115,11 @@ function AnalysisRoute({ signedIn }: { signedIn: boolean }) {
   return <Suspense fallback={<div style={{ minHeight: "100vh", background: SURFACE_BASE }} />}><AnalysisPage key={loc.key} /></Suspense>
 }
 
-/** "/report" is Match Report (sign-in only). A new visit starts a new report; "/report?open=ID" opens a saved one. */
+/** "/report" is Report and Design (sign-in only): the studio home, "?new=match|player|idea" asks one question, "?open=ID" opens a piece. */
 function ReportRoute({ signedIn }: { signedIn: boolean }) {
   const loc = useLocation()
   if (!signedIn) return <Navigate to="/" replace />
-  return <Suspense fallback={<div style={{ minHeight: "100vh", background: SURFACE_BASE }} />}><ReportPage key={loc.key} /></Suspense>
+  return <Suspense fallback={<div style={{ minHeight: "100vh", background: "#0e0f12" }} />}><ReportPage /></Suspense>
 }
 
 /** "/shelf" is your shelf (sign-in only): everything you've made, in your order */
