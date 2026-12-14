@@ -72,7 +72,7 @@ export function Editor(P: Props) {
   const [tip, setTip] = useState<TipId | null>(null)
   const [scale, setScale] = useState(0.6)
   const [modeOpen, setModeOpen] = useState(false)
-  const [pg, setPg] = useState(0)
+  const [pg, setPg] = useState(() => Math.max(0, Number(P.initial.f?._open) || 0)) // a template opened on one of its pages
   const [note, setNote] = useState("")
   const isBlank = doc.tpl === "blank"
   const def = TEMPLATES[doc.tpl]

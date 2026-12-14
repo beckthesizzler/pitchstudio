@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router"
 import { Editor, pieceTitle } from "./Editor"
 import { Thumb } from "./Thumb"
 import { Library, BIN_DAYS } from "./Library"
-import { Gallery, GALLERY_CSS } from "./Gallery"
+import { Gallery, GALLERY_CSS, TplCard, startDoc } from "./Gallery"
 import { StartFrom, MyTemplates, START_CSS } from "./StartFrom"
 import { BLANK_UI_CSS } from "./BlankUi"
 import { PAGE_CSS } from "./page"
@@ -33,13 +33,45 @@ export function ago(iso: string) {
   return `${Math.floor(s / 86400)} d ago`
 }
 
-export const DOORS: { id: Door; title: string; key: string; count: string; color: string; ink: string; ask: string; tpls: { id: TplId; mode?: string; name: string; mins: string }[] }[] = [
-  { id: "match", title: "A MATCH", key: "Report and break down", count: "Four templates, or your own", color: DOOR.match, ink: "#fff", ask: "Which game?",
-    tpls: [{ id: "gameReport", name: "Game Report", mins: "~15 min" }, { id: "micro", name: "Micro Breakdown", mins: "~5 min" }, { id: "journal", name: "Matchday Journal", mins: "~10 min" }, { id: "twoState", name: "Two-State", mins: "~5 min" }] },
-  { id: "player", title: "A PLAYER", key: "Scout and compare", count: "Seven templates, or your own", color: DOOR.player, ink: "#fff", ask: "Which player?",
-    tpls: [{ id: "playerReport", name: "Player Report", mins: "~15 min" }, { id: "playerAnalysis", name: "Player Analysis", mins: "~30 min" }, { id: "playerCard", name: "Player Card", mins: "one click" }, { id: "compared", name: "Compared with", mins: "~10 min" }, { id: "top", mode: "top5", name: "Top 5", mins: "~1 min" }, { id: "top", mode: "top10", name: "Top 10", mins: "~2 min" }, { id: "phaseWheel", name: "Phase Wheel", mins: "~5 min" }] },
-  { id: "idea", title: "AN IDEA", key: "Visualize and create", count: "Five templates, or your own", color: DOOR.idea, ink: "#0e0f12", ask: "What do you want to show?",
-    tpls: [{ id: "matrix", name: "Matrix", mins: "~10 min" }, { id: "iconGrid", name: "Icon Grid", mins: "~10 min" }, { id: "venn", name: "Venn", mins: "~5 min" }, { id: "article", name: "Article", mins: "~10 min" }, { id: "zones", name: "Zones Grid", mins: "~10 min" }] },
+export type TplEntry = { id: TplId; mode?: string; page?: number; name: string; mins: string }
+/* Every design is its own tile: 9 under A MATCH, 10 under A PLAYER, 7 under AN IDEA (26 in all). A design that is a mode
+   of a template opens in that mode; a Player Analysis page opens the 4-page report on that page. */
+export const DOORS: { id: Door; title: string; key: string; count: string; color: string; ink: string; ask: string; tpls: TplEntry[] }[] = [
+  { id: "match", title: "A MATCH", key: "Report and break down", count: "Nine templates, or your own", color: DOOR.match, ink: "#fff", ask: "Which game?",
+    tpls: [
+      { id: "gameReport", name: "Game Report", mins: "~15 min" },
+      { id: "micro", mode: "one", name: "Micro Breakdown 1", mins: "~5 min" },
+      { id: "micro", mode: "two", name: "Micro Breakdown 2", mins: "~5 min" },
+      { id: "micro", mode: "A", name: "Micro Breakdown 3 · Layout A", mins: "~5 min" },
+      { id: "micro", mode: "B", name: "Micro Breakdown 3 · Layout B", mins: "~5 min" },
+      { id: "micro", mode: "C", name: "Micro Breakdown 3 · Layout C", mins: "~5 min" },
+      { id: "journal", name: "Matchday Journal", mins: "~10 min" },
+      { id: "twoState", mode: "formations", name: "Two-State · Formations", mins: "~5 min" },
+      { id: "twoState", mode: "withWithout", name: "Two-State · With and without", mins: "~5 min" },
+    ] },
+  { id: "player", title: "A PLAYER", key: "Scout and compare", count: "Ten templates, or your own", color: DOOR.player, ink: "#fff", ask: "Which player?",
+    tpls: [
+      { id: "playerAnalysis", page: 0, name: "Player Analysis 1 · Cover", mins: "4 pages" },
+      { id: "playerAnalysis", page: 1, name: "Player Analysis 2 · Strengths and weaknesses", mins: "4 pages" },
+      { id: "playerAnalysis", page: 2, name: "Player Analysis 3 · On the pitch", mins: "4 pages" },
+      { id: "playerAnalysis", page: 3, name: "Player Analysis 4 · The verdict", mins: "4 pages" },
+      { id: "playerReport", name: "Player Report", mins: "~15 min" },
+      { id: "playerCard", name: "Player Card", mins: "one click" },
+      { id: "compared", name: "Compared with", mins: "~10 min" },
+      { id: "top", mode: "top5", name: "Top 5", mins: "~1 min" },
+      { id: "top", mode: "top10", name: "Top 10", mins: "~2 min" },
+      { id: "phaseWheel", name: "Phase Wheel", mins: "~5 min" },
+    ] },
+  { id: "idea", title: "AN IDEA", key: "Visualize and create", count: "Seven templates, or your own", color: DOOR.idea, ink: "#0e0f12", ask: "What do you want to show?",
+    tpls: [
+      { id: "matrix", mode: "pills", name: "Matrix · Player pills", mins: "~10 min" },
+      { id: "matrix", mode: "bullets", name: "Matrix · Bullets", mins: "~10 min" },
+      { id: "iconGrid", name: "Icon Grid", mins: "~10 min" },
+      { id: "venn", name: "Venn", mins: "~5 min" },
+      { id: "article", mode: "shots", name: "Article · Game Shots", mins: "~10 min" },
+      { id: "article", mode: "callout", name: "Article · Callout", mins: "~10 min" },
+      { id: "zones", name: "Zones Grid", mins: "~10 min" },
+    ] },
 ]
 const INTENTS: { label: string; tpl: TplId }[] = [
   { label: "Compare two things", tpl: "matrix" }, { label: "Name the parts", tpl: "iconGrid" }, { label: "Show the overlap", tpl: "venn" },
@@ -78,7 +110,7 @@ export default function ReportDesign() {
   const saveBoard = useCallback(async (b: store.Board) => { setBoardState(b); if (me) await store.setBoard(me.uid, b).catch(() => say("Couldn't save that. Check your connection.")) }, [me, say])
 
   const openId = params.get("open"), view = params.get("view"), door = params.get("new") as Door | null
-  const from = (["notes", "board", "shot"] as const).find(k => params.get("from") === k) ?? null
+  const from = (["notes", "shot"] as const).find(k => params.get("from") === k) ?? null
   const live: Live[] = useMemo(() => (rows ?? []).filter(r => !r.doc.binnedAt).map(r => ({ ...r, title: pieceTitle(r.doc) })), [rows])
   const binned = useMemo(() => (rows ?? []).filter(r => r.doc.binnedAt), [rows])
 
@@ -236,7 +268,7 @@ function Home({ me, live, err, retry, onCreate }: { me: store.Me; live: Live[]; 
     <div className="rdh-wrap">
       <div className="rdh-date">{today()}</div>
       <h1 className="rdh-hi">WELCOME, {me.handle.toUpperCase()}</h1>
-      <div className="rdh-subrow"><p className="rdh-sub">Pick what you want to make. Each one opens on a finished example you change.</p><button className="rdh-alltpl" onClick={() => navigate("/report?view=templates")}>See all 16 templates →</button></div>
+      <div className="rdh-subrow"><p className="rdh-sub">Pick what you want to make. Each one opens on a finished example you change.</p><button className="rdh-alltpl" onClick={() => navigate("/report?view=templates")}>See all 26 templates →</button></div>
       {err && <p className="rdh-err">Your work didn't load. <button onClick={retry}>Try again</button></p>}
       <div className="rdh-doors3">
         {DOORS.map(d => (
@@ -251,12 +283,11 @@ function Home({ me, live, err, retry, onCreate }: { me: store.Me; live: Live[]; 
       <div className="rdh-or">
         <span>OR START FROM</span>
         <button className="rdh-chip" onClick={() => navigate("/report?from=notes")}>Paste your notes</button>
-        <button className="rdh-chip" onClick={() => navigate("/report?from=board")}>One of my boards</button>
         <button className="rdh-chip" onClick={() => navigate("/report?from=shot")}>A Game Shot</button>
         <button className="rdh-chip" onClick={() => navigate("/report?view=mine")}>My templates</button>
+        <button className="rdh-chip" onClick={() => onCreate(blankDoc("blank", "x"))}>Blank page</button>
         <HowItWorks />
       </div>
-      <button className="rdh-blank" onClick={() => onCreate(blankDoc("blank", "x"))}>Blank page</button>
     </div>
   )
 
@@ -291,7 +322,7 @@ function Home({ me, live, err, retry, onCreate }: { me: store.Me; live: Live[]; 
           </div>
         </div>
         <div>
-          <div className="rdh-start"><span>START NEW</span><button className="rdh-alltpl" onClick={() => navigate("/report?view=templates")}>All templates →</button></div>
+          <div className="rdh-start"><span>START NEW</span><span className="links"><button className="rdh-alltpl ghost" onClick={() => onCreate(blankDoc("blank", "x"))}>Blank page</button><button className="rdh-alltpl" onClick={() => navigate("/report?view=templates")}>All 26 templates →</button></span></div>
           <div className="rdh-doors">
             {DOORS.map(d => (
               <div key={d.id} role="button" tabIndex={0} className={`rdh-door ${d.id}`} style={{ background: d.color, color: d.ink }} onClick={() => navigate(`/report?new=${d.id}`)} onKeyDown={e => { if (e.key === "Enter") navigate(`/report?new=${d.id}`) }}>
@@ -301,7 +332,6 @@ function Home({ me, live, err, retry, onCreate }: { me: store.Me; live: Live[]; 
               </div>
             ))}
           </div>
-          <button className="rdh-blank" onClick={() => onCreate(blankDoc("blank", "x"))}>Blank page</button>
         </div>
       </div>
     </div>
@@ -399,7 +429,7 @@ function Pick({ door, me, live, onCreate }: { door: Door; me: store.Me; live: Li
   }, [real]) // eslint-disable-line react-hooks/exhaustive-deps
   const pHits = door === "player" && q.trim() ? players.filter(p => norm(`${p.name} ${p.club}`).includes(norm(q))).slice(0, 6) : []
 
-  const open = (t: { id: TplId; mode?: string }) => {
+  const open = (t: TplEntry) => {
     const def = TEMPLATES[t.id] as TplDef | undefined
     if (!def) return
     if (door === "match" && fx && def.pick) {
@@ -414,55 +444,54 @@ function Pick({ door, me, live, onCreate }: { door: Door; me: store.Me; live: Li
     }
     // the Player Card is made from his latest Player Report when there is one
     if (t.id === "playerCard" && player) { const rep = live.find(r => r.doc.tpl === "playerReport" && norm(r.doc.meta.subject ?? "") === norm(player.name)); if (rep) { onCreate(cardFrom(rep.doc)); return } }
-    if (door === "player" && player && def.pick) { const d = def.pick({ player, issue }, t.mode ?? ""); d.meta.subject = player.name; onCreate(d); return }
-    const d = def.example(t.mode ?? "")
-    onCreate(d)
+    if (door === "player" && player && def.pick) { const d = def.pick({ player, issue }, t.mode ?? ""); d.meta.subject = player.name; if (t.page) d.f = { ...d.f, _open: String(t.page) }; onCreate(d); return }
+    const d = startDoc(t)
+    if (d) onCreate(d)
   }
   const tiles = door === "idea" && intent ? D.tpls.filter(t => t.id === intent) : D.tpls
   const chosen = door === "match" ? !!fx : door === "player" ? !!player : !!intent
+  const what = door === "match" ? (fx ? `${SHORT_TEAM(fx.home)} ${fx.status === "played" ? `${fx.hs}–${fx.as}` : "v"} ${SHORT_TEAM(fx.away)}` : "") : door === "player" ? (player?.name ?? "") : ""
   return (
     <div className="rdp">
       <button className="sd-back" onClick={() => navigate("/report")}>← Report and Design</button>
-      <div><span className="door" style={{ color: D.color === DOOR.idea ? D.color : "#fff" }}>{D.title}</span></div>
-      <div className="q">{D.ask}</div>
-      <div className="cols">
-        <div>
+      <header className="rdp-head">
+        <span className="tag" style={{ background: D.color, color: D.ink }}>{D.title}</span>
+        <b>{D.key}</b>
+      </header>
+
+      <section className="rdp-step">
+        <div className="stepl"><i>1</i>{D.ask}</div>
+        <div className="rdp-ask">
           {door !== "idea" && <input className="find" autoFocus value={q} onChange={e => { setQ(e.target.value); setFx(null); setPlayer(null) }} placeholder={door === "match" ? "Search a team" : "Search a player"} />}
-          {door === "match" && <>
-            <div className="fx">{fixtures.slice(0, 6).map(f => (
-              <button key={f.id} className={fx?.id === f.id ? "on" : ""} onClick={() => setFx(fx?.id === f.id ? null : f)}>
-                <div><b>{SHORT_TEAM(f.home)} {f.status === "played" ? `${f.hs}–${f.as}` : "v"} {SHORT_TEAM(f.away)}</b><span>{f.comp} · {when(f)}</span></div>
-                <em className={f.status === "next" ? "next" : ""}>{f.status === "played" ? "PLAYED" : "NEXT"}</em>
-              </button>))}
-              {!fixtures.length && <p className="src">No games match. Try the team's name.</p>}
-            </div>
-            <p className="src">{real ? "Fixtures and squads: football-data.org." : "Example games from your reports. Real fixtures arrive once match data is switched on."}</p>
-          </>}
-          {door === "player" && <>
-            <div className="fx">{(player ? [player] : pHits).map(p => (
-              <button key={p.name + p.club} className={player?.name === p.name ? "on" : ""} onClick={() => setPlayer(player?.name === p.name ? null : p)}>
-                <div><b>{p.name}</b><span>{p.club} · {p.pos}{p.num ? ` · Nº ${p.num}` : ""}</span></div>
-              </button>))}</div>
-            {!q.trim() && <p className="src">Type a name: it fills club, position, number and a photo spot.</p>}
-          </>}
-          {door === "idea" && <div className="intent">{INTENTS.map(i => <button key={i.tpl} className={intent === i.tpl ? "on" : ""} onClick={() => setIntent(intent === i.tpl ? null : i.tpl)}>{i.label}<span>{D.tpls.find(t => t.id === i.tpl)?.name}</span></button>)}</div>}
+          {door === "match" && <div className="rdp-fx">{fixtures.slice(0, 4).map(f => (
+            <button key={f.id} className={fx?.id === f.id ? "on" : ""} onClick={() => setFx(fx?.id === f.id ? null : f)}>
+              <b>{SHORT_TEAM(f.home)} {f.status === "played" ? `${f.hs}–${f.as}` : "v"} {SHORT_TEAM(f.away)}</b>
+              <span>{f.comp} · {when(f)}<em className={f.status === "next" ? "next" : ""}>{f.status === "played" ? "PLAYED" : "NEXT"}</em></span>
+            </button>))}
+            {!fixtures.length && <p className="rdp-note">No games match. Try the team's name.</p>}
+          </div>}
+          {door === "player" && <div className="rdp-fx">{(player ? [player] : pHits).map(p => (
+            <button key={p.name + p.club} className={player?.name === p.name ? "on" : ""} onClick={() => setPlayer(player?.name === p.name ? null : p)}>
+              <b>{p.name}</b><span>{p.club} · {p.pos}{p.num ? ` · Nº ${p.num}` : ""}</span>
+            </button>))}
+            {!q.trim() && <p className="rdp-note">Type a name: it fills club, position, number and a photo spot.</p>}
+          </div>}
+          {door === "idea" && <div className="rdp-intent">{INTENTS.map(i => <button key={i.tpl} className={intent === i.tpl ? "on" : ""} onClick={() => setIntent(intent === i.tpl ? null : i.tpl)}>{i.label}<span>{TEMPLATES[i.tpl]?.name}</span></button>)}</div>}
         </div>
-        <div>
-          <p className="then">{chosen ? "Then pick how to show it" : "Or open a finished example"}</p>
-          <div className="tiles">
-            {tiles.map(t => (
-              <button key={t.id + (t.mode ?? "")} className="tile" disabled={!built(t.id)} onClick={() => open(t)}>
-                <div className="pv">{built(t.id) ? <Thumb doc={TEMPLATES[t.id].example(t.mode ?? "")} w={152} h={196} handle={me.handle} brand={me.brand} /> : <span className="soon">In the next preview</span>}</div>
-                <div className="nm">{t.name}<span>{t.mins}</span></div>
-              </button>
-            ))}
-            {!(door === "idea" && intent) && <button className="tile own" onClick={() => onCreate(blankDoc("blank", "x"))}>
-              <div className="pv"><span className="plus">+</span></div>
-              <div className="nm">Your own<span>your pace</span></div>
-            </button>}
-          </div>
+        {door === "match" && <p className="rdp-note">{real ? "Fixtures and squads: football-data.org." : "Example games from your reports. Real fixtures arrive once match data is switched on."}</p>}
+      </section>
+
+      <section className="rdp-step">
+        <div className="stepl"><i>2</i>{chosen && what ? <>Pick a template for <em>{what}</em></> : "Pick a template"}<span className="n">{tiles.length} {tiles.length === 1 ? "template" : "templates"}</span></div>
+        {!chosen && door !== "idea" && <p className="hint">Or open any of them now on its finished example.</p>}
+        <div className="tg-grid">
+          {tiles.map(t => <TplCard key={t.id + (t.mode ?? "") + (t.page ?? "")} e={t} color={D.color} me={me} hint={chosen ? "Make this" : "Start from this"} onPick={() => open(t)} />)}
+          {!(door === "idea" && intent) && <div className="tg-card tg-own">
+            <div className="pv" role="button" tabIndex={0} onClick={() => onCreate(blankDoc("blank", "x"))} onKeyDown={e => { if (e.key === "Enter") onCreate(blankDoc("blank", "x")) }}><span className="plus">+</span>Start from a blank page</div>
+            <div className="nm"><b>Your own</b><span>your pace</span></div>
+          </div>}
         </div>
-      </div>
+      </section>
     </div>
   )
 }

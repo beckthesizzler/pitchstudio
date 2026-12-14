@@ -153,9 +153,9 @@ export const START_CSS = `
 .rdm h2 { font: 800 46px/1 ${COND}; margin: 18px 0 22px; color: #fff; }
 .rdm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 18px; }
 .rdm-card { background: #1a1b1f; border-radius: 12px; padding: 12px; }
-.rdm-card .pv { display: flex; justify-content: center; background: #121316; border: 2px solid transparent; border-radius: 6px; padding: 10px 0; cursor: pointer; width: 100%; }
-.rdm-card .pv:hover { border-color: #d8f34a; }
-.rdm-card .nm { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; color: #fff; font: 600 14px ${INTER}; }
-.rdm-card .nm button { background: none; border: 0; color: #9a9ba3; font: 600 13px ${INTER}; cursor: pointer; }
-.rdm-card .nm button:hover { color: #ff8a80; }
+.rdm-card > .pv { display: flex; justify-content: center; background: #121316; border: 2px solid transparent; border-radius: 6px; padding: 10px 0; cursor: pointer; width: 100%; }
+.rdm-card > .pv:hover { border-color: #d8f34a; }
+.rdm-card > .nm { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; color: #fff; font: 600 14px ${INTER}; }
+.rdm-card > .nm > button { background: none; border: 0; color: #9a9ba3; font: 600 13px ${INTER}; cursor: pointer; }
+.rdm-card > .nm > button:hover { color: #ff8a80; }
 `

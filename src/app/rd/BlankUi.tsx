@@ -8,7 +8,7 @@ import type { Doc } from "./model"
 export function BlockRail({ onAdd, onAddSaved, saved, onDeleteSaved }: { onAdd: (k: Kind) => void; onAddSaved: (s: SavedBlock) => void; saved: SavedBlock[]; onDeleteSaved: (i: number) => void }) {
   const [view, setView] = useState<"blocks" | "saved">("blocks")
   const tile = (k: Kind, icon: string, label: string, cls = "") => (
-    <button key={k} className={`bt ${cls}`} draggable title={`Add ${label}: click, or drag it onto the page`}
+    <button key={k} className={`bu-bt ${cls}`} draggable title={`Add ${label}: click, or drag it onto the page`}
       onDragStart={e => { e.dataTransfer.setData("text/rd-block", JSON.stringify({ kind: k })); e.dataTransfer.effectAllowed = "copy" }}
       onClick={() => onAdd(k)}><b className={icon.length > 3 ? "wide" : ""}>{icon}</b><span>{label}</span></button>
   )
@@ -34,7 +34,7 @@ export function BlockRail({ onAdd, onAddSaved, saved, onDeleteSaved }: { onAdd: 
       <div className="bu-h">YOURS</div>
       <div className="bu-grid">
         {tile(BRAND_DEF.kind, BRAND_DEF.icon, BRAND_DEF.label)}
-        <button className="bt" onClick={() => setView("saved")}><b>♥</b><span>Saved blocks{saved.length ? ` · ${saved.length}` : ""}</span></button>
+        <button className="bu-bt" onClick={() => setView("saved")}><b>♥</b><span>Saved blocks{saved.length ? ` · ${saved.length}` : ""}</span></button>
       </div>
     </div>
   )
@@ -68,11 +68,11 @@ export const BLANK_UI_CSS = `
 .bu-h { font: 600 11px ${MONO}; letter-spacing: 2px; color: #7c7d86; margin: 18px 0 10px; }
 .bu-h:first-child { margin-top: 6px; }
 .bu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-.bt { background: #24252b; border: 1.5px solid transparent; border-radius: 10px; color: #e9e9ee; padding: 14px 4px 11px; cursor: grab; display: flex; flex-direction: column; align-items: center; gap: 7px; font-family: ${INTER}; min-height: 66px; }
-.bt:hover { border-color: #d8f34a; background: #2b2d34; }
-.bt b { font: 600 20px ${INTER}; line-height: 1; color: #fff; }
-.bt b.wide { font-size: 14px; letter-spacing: -0.5px; padding-top: 4px; }
-.bt span { font: 500 12px/1.15 ${INTER}; text-align: center; color: #c9cad2; }
+.bu-bt { background: #24252b; border: 1.5px solid transparent; border-radius: 10px; color: #e9e9ee; padding: 14px 4px 11px; cursor: grab; display: flex; flex-direction: column; align-items: center; gap: 7px; font-family: ${INTER}; min-height: 66px; }
+.bu-bt:hover { border-color: #d8f34a; background: #2b2d34; }
+.bu-bt b { font: 600 20px ${INTER}; line-height: 1; color: #fff; }
+.bu-bt b.wide { font-size: 14px; letter-spacing: -0.5px; padding-top: 4px; }
+.bu-bt span { font: 500 12px/1.15 ${INTER}; text-align: center; color: #c9cad2; }
 .bu-back { background: none; border: 0; color: #9a9ba3; font: 600 13px ${INTER}; cursor: pointer; padding: 4px 0 8px; }
 .bu-back:hover { color: #fff; }
 .bu-saved { display: flex; flex-direction: column; gap: 7px; }

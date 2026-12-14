@@ -303,7 +303,7 @@ export const PA_CSS = `
 .pa-attrs { margin-top: 20px; }
 .pa-attrs .pl-roles button.on { background: var(--bg); border-color: var(--bg); }
 .pa-attrs .cols .pl-attrs { display: grid; grid-template-columns: 346px 346px; column-gap: 28px; margin-top: 12px; }
-.pa-attrs .pl-attrs .ar { height: 26px; }
+.pa-attrs .pl-attrs .atr { height: 26px; }
 .pa-attrs .pl-attrs .lab { width: 122px; font: 500 13px ${INTER}; letter-spacing: 0; color: #1b1b1f; text-transform: none; }
 .pa-attrs .pl-attrs .bars i { width: 16px; }
 .pa-attrs .pl-attrs .bars i.hi, .pa-traits .x { background: var(--bg); } .pa-attrs .pl-attrs b { color: #1b1b1f; } .pa-attrs .pl-attrs b.hi { color: var(--bg); }

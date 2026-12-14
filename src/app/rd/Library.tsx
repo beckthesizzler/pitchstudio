@@ -75,7 +75,7 @@ export function Library({ me, live, binned, board, saveBoard, toBin, restore, er
     return <div key={i.id} className={`sd-lc${sel ? " on" : ""}`}>
       <button className="th" aria-pressed={picking ? sel : undefined} aria-label={picking ? `${sel ? "Unselect" : "Select"} ${i.title}` : `Open ${i.title}`} onClick={() => (picking ? tick(i.id) : navigate(`/report?open=${i.id}`))}>
         {th(i.doc, 200)}
-        {picking && sel && <span className="tk">✓</span>}
+        {picking && sel && <span className="lib-tk">✓</span>}
       </button>
       <div className="nm"><b title={i.title}>{i.title}</b>{!picking && <button className="sd-x" aria-label={`Move ${i.title} to the Bin`} title="Move to the Bin" onClick={() => toBin([i.id])}>🗑</button>}</div>
       <small>{TEMPLATES[i.doc.tpl]?.name} · {ago(i.updated_at)}</small>
@@ -88,7 +88,7 @@ export function Library({ me, live, binned, board, saveBoard, toBin, restore, er
         onClick={() => (picking ? tickF(g.id) : navigate(`/report?view=library&folder=${g.id}`))}>
         {(kids.length ? kids : [null]).map((k, j, arr) => <span key={j} className={`c${j === 0 ? " front" : ""}`} style={{ left: 34 + j * 12, top: 22 - j * 7, zIndex: arr.length - j }}>
           {k ? th(k.doc, 120) : <em>Empty</em>}</span>)}
-        {picking && sel && <span className="tk">✓</span>}
+        {picking && sel && <span className="lib-tk">✓</span>}
       </button>
       <div className="nm"><b>{g.name}</b>{!picking && <button className="sd-x" aria-label={`More for ${g.name}`} onClick={() => setMenu(m => (m === g.id ? null : g.id))}>⋯</button>}</div>
       <small>{inside(g).length} {inside(g).length === 1 ? "piece" : "pieces"}</small>
@@ -193,19 +193,19 @@ const LIB_CSS = `
 .sd-fold { position: relative; }
 .sd-fold .pile { position: relative; display: block; width: 200px; height: 186px; border: none; border-radius: 14px; background: #16181c; cursor: pointer; padding: 0; outline: 4px solid transparent; outline-offset: 2px; }
 .sd-fold.on .pile { outline-color: ${LIME}; }
-.sd-fold .c { position: absolute; width: 120px; height: 150px; border-radius: 3px; overflow: hidden; background: #22252b; box-shadow: 0 8px 18px rgba(0,0,0,.4); display: grid; place-items: center; }
-.sd-fold .c em { color: #6f747d; font: 500 12px ${INTER}; font-style: normal; }
-.sd-fold .nm, .sd-lc .nm { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; } .sd-fold .nm b, .sd-lc .nm b { flex: 1; min-width: 0; font: 600 15px/1.3 ${INTER}; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }
-.sd-fold small, .sd-lc small { color: #9aa0aa; font-size: 13px; }
+.sd-fold .pile > .c { position: absolute; width: 120px; height: 150px; border-radius: 3px; overflow: hidden; background: #22252b; box-shadow: 0 8px 18px rgba(0,0,0,.4); display: grid; place-items: center; }
+.sd-fold .pile > .c > em { color: #6f747d; font: 500 12px ${INTER}; font-style: normal; }
+.sd-fold > .nm, .sd-lc > .nm { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; } .sd-fold > .nm > b, .sd-lc > .nm > b { flex: 1; min-width: 0; font: 600 15px/1.3 ${INTER}; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }
+.sd-fold > small, .sd-lc > small { color: #9aa0aa; font-size: 13px; }
 .sd-lgrid { display: grid; grid-template-columns: repeat(auto-fill, 200px); gap: 28px 24px; }
 .sd-lc .th { position: relative; display: block; width: 200px; padding: 0; border: none; border-radius: 4px; overflow: hidden; background: #1a1c21; cursor: pointer; outline: 4px solid transparent; outline-offset: 2px; }
 .sd-lc.on .th { outline-color: ${LIME}; }
 .sd-lc .sd-x { opacity: 0; } .sd-lc:hover .sd-x { opacity: 1; }
-.tk { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; background: ${LIME}; color: ${NIGHT}; display: grid; place-items: center; z-index: 5; font-weight: 800; }
+.lib-tk { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; background: ${LIME}; color: ${NIGHT}; display: grid; place-items: center; z-index: 5; font-weight: 800; }
 .sd-binlist { display: flex; flex-direction: column; gap: 8px; }
 .sd-binrow { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 12px; background: #16181c; }
 .sd-binrow .th { width: 48px; height: 60px; flex: none; border-radius: 3px; overflow: hidden; background: #22252b; }
-.sd-binrow .nm { flex: 1; min-width: 0; } .sd-binrow .nm b { display: block; font: 600 15px ${INTER}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sd-binrow .nm span { color: #9aa0aa; font-size: 13px; }
+.sd-binrow > .nm { flex: 1; min-width: 0; } .sd-binrow > .nm > b { display: block; font: 600 15px ${INTER}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sd-binrow > .nm > span { color: #9aa0aa; font-size: 13px; }
 .sd-scrim { position: fixed; inset: 0; z-index: 80; background: rgba(5,6,8,.6); display: grid; place-items: center; }
 .sd-modal { width: 400px; background: #1b1e23; border: 1px solid #30333a; border-radius: 18px; padding: 22px 22px 18px; box-shadow: 0 30px 70px rgba(0,0,0,.6); }
 .sd-modal h3 { margin: 0; font: 800 30px/1 ${COND}; text-transform: uppercase; } .sd-modal p { margin: 10px 0 0; color: #a5a9b1; font-size: 15px; }

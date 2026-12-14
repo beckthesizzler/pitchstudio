@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useId, useRef, useState, type ReactNode } from "react"
 import { usePage } from "./ctx"
 import { newId, type Arrow, type Dot, type PitchData, type Pt, type Zone } from "./model"
 import { INTER, MONO } from "./tokens"
@@ -57,6 +57,7 @@ export function Pitch(P: Props) {
   const C = usePage()
   const data: PitchData = C.doc.p[P.k] ?? { dots: [], arrows: [], zones: [], tags: [] }
   const R = P.region ?? FULL
+  const clipId = "clip-" + useId().replace(/[^a-zA-Z0-9_-]/g, "")
   const look = P.look ?? {}
   const svg = useRef<SVGSVGElement>(null)
   const [hot, setHot] = useState<{ kind: "dot" | "arrow" | "zone" | "tag"; id: string } | null>(null)
@@ -156,9 +157,9 @@ export function Pitch(P: Props) {
       onPointerDown={() => { if (edit) { C.select(P.k); setHot(null); C.guide(P.k) } }}>
       <svg ref={svg} width={P.w} height={P.h} viewBox={`0 0 ${P.w} ${P.h}`} style={{ display: "block", overflow: "visible", borderRadius: look.radius ?? 4 }}>
         <defs>
-          <clipPath id={`clip-${P.k}`}><rect x={0} y={0} width={P.w} height={P.h} rx={look.radius ?? 4} /></clipPath>
+          <clipPath id={clipId}><rect x={0} y={0} width={P.w} height={P.h} rx={look.radius ?? 4} /></clipPath>
         </defs>
-        <g clipPath={`url(#clip-${P.k})`}>
+        <g clipPath={`url(#${clipId})`}>
           <rect x={0} y={0} width={P.w} height={P.h} fill={turf} />
           {bands > 0 && Array.from({ length: bands }, (_, i) => i).filter(i => i % 2 === 1).map(i => {
             const a = map([R[0] + ((R[2] - R[0]) * i) / bands, R[1]]), b = map([R[0] + ((R[2] - R[0]) * (i + 1)) / bands, R[3]])

@@ -28,7 +28,7 @@ export function Attributes({ dark }: { dark?: boolean }) {
       {rows.map((r, i) => {
         const n = typeof r.n === "number" ? r.n : undefined
         const tone = n === undefined ? "q" : n >= 8 ? "hi" : n >= 5 ? "mid" : "lo"
-        return <div key={i} className="ar">
+        return <div key={i} className="atr">
           <T k={String(r.k)} className="lab" single q={ROLE_ATTRS[role][i] ?? "Attribute"} glue={false} />
           <span className="bars">{Array.from({ length: 10 }, (_, j) => <i key={j} className={n !== undefined && j < n ? tone : ""}
             onClick={P.edit ? () => P.set(d => { const list = d.rows[`attr${role}`] ??= rows.map(x => ({ ...x })); list[i] = { ...list[i], n: list[i].n === j + 1 ? j : j + 1 } }) : undefined} />)}</span>
@@ -217,7 +217,7 @@ export const PLAYER_CSS = `
 .pl-roles button { font: 600 10px ${MONO}; border: 1px solid #cfcbc2; background: none; color: #8b8a86; padding: 2px 4px; border-radius: 3px; cursor: pointer; }
 .pl-roles button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 .pl-attrs { margin-top: 10px; }
-.pl-attrs .ar { display: flex; align-items: center; height: 19px; }
+.pl-attrs .atr { display: flex; align-items: center; height: 19px; }
 .pl-attrs .lab { width: 122px; font: 500 13px ${INTER}; color: var(--ink); white-space: nowrap; overflow: hidden; }
 .pl-attrs .bars { display: flex; gap: 4px; }
 .pl-attrs .bars i { width: 16px; height: 9px; border-radius: 2px; background: #dfdbd2; cursor: default; }
@@ -248,7 +248,7 @@ export const PLAYER_CSS = `
 .pc-att { margin-top: 14px; }
 .pc-att .ah { display: flex; align-items: center; gap: 10px; } .pc-att .ah > span { font: 500 12px ${MONO}; letter-spacing: 2.4px; color: #f6d27a; } .pc-att .ah > i { flex: 1; height: 1px; background: rgba(255,255,255,0.4); }
 .pc .pl-roles button { border-color: rgba(255,255,255,0.35); color: rgba(255,255,255,0.7); } .pc .pl-roles button.on { background: #f6d27a; border-color: #f6d27a; color: var(--acc); }
-.pl-attrs.dark .ar { height: 27px; } .pl-attrs.dark .lab { color: #fff; width: 128px; }
+.pl-attrs.dark .atr { height: 27px; } .pl-attrs.dark .lab { color: #fff; width: 128px; }
 .pl-attrs.dark .bars { gap: 3px; } .pl-attrs.dark .bars i { background: rgba(0,0,0,0.18); width: 16px; }
 .pl-attrs.dark .bars i.hi { background: #f6d27a; } .pl-attrs.dark .bars i.mid { background: #fff; } .pl-attrs.dark .bars i.lo { background: #d892af; }
 .pl-attrs.dark b { font-size: 18px; } .pl-attrs.dark b.hi { color: #f6d27a; } .pl-attrs.dark b.mid { color: #fff; } .pl-attrs.dark b.lo { color: #d892af; }

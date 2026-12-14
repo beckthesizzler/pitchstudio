@@ -9,7 +9,7 @@ import { COND, INTER, MONO } from "./tokens"
 /* All templates: every default template shown at once on its finished example, grouped by door.
    Click a picture to see it full size (with its modes, pages and looks); "Start from this" opens it in the editor. */
 
-type Entry = { id: TplId; mode?: string; name: string; mins: string }
+type Entry = { id: TplId; mode?: string; page?: number; name: string; mins: string }
 type DoorRow = { id: Door; title: string; key: string; color: string; ink: string; tpls: Entry[] }
 
 /** A page drawn to fit inside a box, whole: never cropped */
@@ -34,37 +34,35 @@ function Fit({ doc, w, h, me }: { doc: Doc; w: number; h: number; me: store.Me }
   return <div ref={box} className="gl-fit" style={{ width: w, height: h }}><Thumb doc={doc} w={tw} handle={me.handle} brand={me.brand} /></div>
 }
 
-const exampleOf = (e: Entry, mode?: string, page = 0, pal = 0): Doc | null => {
+export const exampleOf = (e: Entry, mode?: string, page?: number, pal = 0): Doc | null => {
   const def = TEMPLATES[e.id]
   if (!def) return null
   const d = def.example(mode ?? e.mode ?? def.modes?.[0]?.id ?? "")
   d.pal = pal
-  if (def.pages && def.pages(d) > 1) d.f = { ...d.f, _page: String(page) }
+  if (def.pages && def.pages(d) > 1) d.f = { ...d.f, _page: String(page ?? e.page ?? 0) }
+  return d
+}
+/** The doc a tile starts: its mode, and the page it shows (a Player Analysis page opens the report on that page) */
+export const startDoc = (e: Entry, pal = 0): Doc | null => {
+  const d = exampleOf(e, undefined, undefined, pal)
+  if (!d) return null
+  const pg = d.f._page; delete d.f._page
+  if (pg && pg !== "0") d.f = { ...d.f, _open: pg }
   return d
 }
 
-function Card({ e, door, me, onOpen, onStart }: { e: Entry; door: DoorRow; me: store.Me; onOpen: (e: Entry, mode?: string) => void; onStart: (d: Doc) => void }) {
-  const def = TEMPLATES[e.id]
-  const modes = !e.mode && def?.modes && def.modes.length > 1 ? def.modes : null
-  const [mode, setMode] = useState(modes?.[0].id)
-  const doc = useMemo(() => exampleOf(e, mode), [e, mode])
-  const pages = def?.pages && doc ? def.pages(doc) : 1
-  if (!def || !doc) return (
-    <div className="gl-card soon">
-      <div className="pv"><span>Arrives in the next preview</span></div>
-      <div className="nm"><b>{e.name}</b><span>{e.mins}</span></div>
-    </div>
-  )
+/** One template as a tile: the whole page, never cropped, its name and time. Used on the door pages and All templates. */
+export function TplCard({ e, color, me, onPick, onStart, hint }: { e: Entry; color: string; me: store.Me; onPick: () => void; onStart?: () => void; hint: string }) {
+  const doc = useMemo(() => exampleOf(e), [e])
+  if (!doc) return null
   return (
-    <div className="gl-card">
-      <div className="pv" role="button" tabIndex={0} onClick={() => onOpen(e, mode)} onKeyDown={ev => { if (ev.key === "Enter") onOpen(e, mode) }} aria-label={`See ${e.name} full size`} style={{ ["--door" as string]: door.color }}>
-        <Fit doc={doc} w={244} h={300} me={me} />
-        <span className="zoom">See full size</span>
-        {pages > 1 && <span className="pg">{pages} pages</span>}
+    <div className="tg-card">
+      <div className="pv" role="button" tabIndex={0} onClick={onPick} onKeyDown={ev => { if (ev.key === "Enter") onPick() }} aria-label={`${hint}: ${e.name}`} style={{ ["--door" as string]: color }}>
+        <Fit doc={doc} w={236} h={300} me={me} />
+        <span className="hov">{hint}</span>
       </div>
       <div className="nm"><b>{e.name}</b><span>{e.mins}</span></div>
-      {modes && <div className="modes">{modes.map(m => <button key={m.id} className={m.id === mode ? "on" : ""} onClick={() => setMode(m.id)}>{m.name}</button>)}</div>}
-      <button className="start" onClick={() => { const d = exampleOf(e, mode); if (d) { delete d.f._page; onStart(d) } }}>Start from this</button>
+      {onStart && <button className="start" onClick={onStart}>Start from this</button>}
     </div>
   )
 }
@@ -73,7 +71,7 @@ function Big({ e, mode0, me, onClose, onStart }: { e: Entry; mode0?: string; me:
   const def = TEMPLATES[e.id]
   const modes = !e.mode && def.modes && def.modes.length > 1 ? def.modes : null
   const [mode, setMode] = useState(mode0)
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useState(e.page ?? 0)
   const [pal, setPal] = useState(0)
   const doc = useMemo(() => exampleOf(e, mode, page, pal)!, [e, mode, page, pal])
   const pals = def.palettes(doc.mode)
@@ -96,7 +94,7 @@ function Big({ e, mode0, me, onClose, onStart }: { e: Entry; mode0?: string; me:
         {pages > 1 && <><h5>PAGES</h5><div className="chips">{Array.from({ length: pages }, (_, i) => <button key={i} className={i === page ? "on" : ""} onClick={() => setPage(i)}>{i + 1} {def.pageNames?.[i] ?? ""}</button>)}</div></>}
         <h5>LOOK</h5>
         <div className="pals">{pals.map((p, i) => <button key={p.name} className={i === pal ? "on" : ""} onClick={() => setPal(i)} title={p.name}><span>{[p.acc, p.bg, p.pitch].map((c, j) => <i key={j} style={{ background: c }} />)}</span>{p.name}</button>)}</div>
-        <button className="rdh-btn go" onClick={() => { const d = exampleOf(e, mode, 0, pal)!; delete d.f._page; onStart(d) }}>Start from this</button>
+        <button className="rdh-btn go" onClick={() => { const d = exampleOf(e, mode, page, pal)!; const pg = d.f._page; delete d.f._page; if (pg && pg !== "0") d.f = { ...d.f, _open: pg }; onStart(d) }}>Start from this</button>
         <p className="note">It opens on this example. Change the words, players and pictures to make it yours.</p>
       </aside>
     </div>
@@ -125,7 +123,7 @@ export function Gallery({ doors, me, onStart }: { doors: DoorRow[]; me: store.Me
       {shown.map(d => (
         <section key={d.id} className="gl-door">
           <header><span className="tag" style={{ background: d.color, color: d.ink }}>{d.title}</span><b>{d.key}</b><em>{d.tpls.length} templates</em><div className="grow" /><button onClick={() => navigate(`/report?new=${d.id}`)}>Start with {d.id === "match" ? "a game" : d.id === "player" ? "a player" : "an idea"} →</button></header>
-          <div className="gl-grid">{d.tpls.map(e => <Card key={e.id + (e.mode ?? "")} e={e} door={d} me={me} onOpen={(x, mode) => setBig({ e: x, mode })} onStart={onStart} />)}</div>
+          <div className="tg-grid">{d.tpls.map(e => <TplCard key={e.id + (e.mode ?? "") + (e.page ?? "")} e={e} color={d.color} me={me} hint="See full size" onPick={() => setBig({ e, mode: e.mode })} onStart={() => { const x = startDoc(e); if (x) onStart(x) }} />)}</div>
         </section>
       ))}
       {big && <Big e={big.e} mode0={big.mode} me={me} onClose={() => setBig(null)} onStart={onStart} />}
@@ -134,7 +132,7 @@ export function Gallery({ doors, me, onStart }: { doors: DoorRow[]; me: store.Me
 }
 
 export const GALLERY_CSS = `
-.gl { max-width: 1240px; margin: 0 auto; padding: 10px 44px 80px 64px; box-sizing: border-box; color: #fff; }
+.gl { max-width: 1240px; margin: 0 auto; padding: 10px 40px 80px 40px; box-sizing: border-box; color: #fff; }
 .gl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-top: 18px; }
 .gl-head h1 { font: 800 52px/1 ${COND}; margin: 0; letter-spacing: 0.3px; }
 .gl-head p { font-size: 18px; color: #b6b7bd; margin: 12px 0 0; }
@@ -150,27 +148,23 @@ export const GALLERY_CSS = `
 .gl-door header em { font: 500 12px ${MONO}; color: #8b8c94; font-style: normal; letter-spacing: 1px; }
 .gl-door header .grow { flex: 1; }
 .gl-door header button { background: none; border: 0; color: #d8f34a; font: 600 15px ${INTER}; cursor: pointer; }
-.gl-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 20px; }
-.gl-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.gl-card .pv { position: relative; height: 340px; border-radius: 14px; background: #202127; border: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; justify-content: center; cursor: zoom-in; padding: 0; overflow: hidden; transition: border-color 0.15s, transform 0.15s; }
-.gl-card .pv::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--door); opacity: 0.9; }
-.gl-card .pv:hover { border-color: rgba(216,243,74,0.6); transform: translateY(-2px); }
+.tg-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 22px; margin-top: 22px; }
+.tg-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tg-card > .pv { position: relative; height: 336px; border-radius: 14px; background: #1c1d22; border: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; transition: border-color 0.15s, transform 0.15s, background 0.15s; }
+.tg-card > .pv::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--door); }
+.tg-card > .pv:hover, .tg-card > .pv:focus-visible { border-color: #d8f34a; background: #22241f; transform: translateY(-3px); outline: none; }
+.tg-card > .pv > .hov { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); background: #d8f34a; color: #0e0f12; font: 700 13px ${INTER}; padding: 7px 14px; border-radius: 99px; opacity: 0; transition: opacity 0.15s; white-space: nowrap; pointer-events: none; }
+.tg-card > .pv:hover > .hov, .tg-card > .pv:focus-visible > .hov { opacity: 1; }
 .gl-fit { display: flex; align-items: center; justify-content: center; }
-.gl-fit > div { box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 10px 28px rgba(0,0,0,0.5); border-radius: 2px; }
-.gl-card .pv .zoom { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(14,15,18,0.86); color: #fff; font: 600 12px ${INTER}; padding: 6px 12px; border-radius: 99px; opacity: 0; transition: opacity 0.15s; white-space: nowrap; }
-.gl-card .pv:hover .zoom { opacity: 1; }
-.gl-card .pv .pg { position: absolute; top: 14px; right: 12px; background: #d8f34a; color: #0e0f12; font: 700 11px ${MONO}; padding: 3px 8px; border-radius: 99px; letter-spacing: 0.5px; }
-.gl-card .nm { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.gl-card .nm b { font-size: 17px; }
-.gl-card .nm span { font: 500 12px ${MONO}; color: #d8f34a; white-space: nowrap; }
-.gl-card .modes { display: flex; flex-wrap: wrap; gap: 6px; }
-.gl-card .modes button { border: 1px solid rgba(255,255,255,0.16); background: transparent; color: #b6b7bd; font: 600 12px ${INTER}; padding: 4px 10px; border-radius: 99px; cursor: pointer; }
-.gl-card .modes button.on { background: #f4f4f1; border-color: #f4f4f1; color: #0e0f12; }
-.gl-card .start { align-self: flex-start; margin-top: auto !important; height: 36px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.22); background: transparent; color: #fff; font: 600 14px ${INTER}; padding: 0 16px; cursor: pointer; margin-top: 2px; }
-.gl-card .start:hover { background: #d8f34a; border-color: #d8f34a; color: #0e0f12; }
-.gl-card.soon .pv { cursor: default; border: 1.5px dashed rgba(255,255,255,0.16); background: transparent; color: #8b8c94; font-size: 14px; font-weight: 600; }
-.gl-card.soon .pv:hover { transform: none; }
-.gl-card.soon .nm b { color: #8b8c94; }
+.gl-fit > div { box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 12px 28px rgba(0,0,0,0.5); border-radius: 2px; }
+.tg-card > .nm { display: flex; flex-direction: column; gap: 3px; }
+.tg-card > .nm > b { font-size: 16px; line-height: 1.3; text-wrap: balance; }
+.tg-card > .nm > span { font: 500 12px ${MONO}; color: #d8f34a; white-space: nowrap; flex: none; }
+.tg-card > .start { align-self: flex-start; height: 34px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.22); background: transparent; color: #fff; font: 600 14px ${INTER}; padding: 0 16px; cursor: pointer; }
+.tg-card > .start:hover { background: #d8f34a; border-color: #d8f34a; color: #0e0f12; }
+.tg-own > .pv { border: 2px dashed rgba(255,255,255,0.2); background: transparent; flex-direction: column; gap: 10px; color: #b6b7bd; font: 600 15px ${INTER}; }
+.tg-own > .pv::before { display: none; }
+.tg-own > .pv > .plus { font: 300 72px/1 ${INTER}; color: #d8f34a; }
 .gl-big { position: fixed; inset: 0; z-index: 60; background: rgba(8,9,11,0.9); display: flex; align-items: center; justify-content: center; gap: 36px; padding: 48px; box-sizing: border-box; }
 .gl-big .stage { flex: none; }
 .gl-big aside { width: 300px; flex: none; align-self: center; background: #16171b; border: 1px solid rgba(255,255,255,0.09); border-radius: 16px; padding: 24px; position: relative; }
