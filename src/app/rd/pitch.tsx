@@ -20,6 +20,7 @@ export type Look = {
   radius?: number
   marks?: boolean          // draw the pitch markings
   border?: string          // an outline round the pitch
+  borderW?: number         // how thick it is (3 by default)
   arcs?: boolean           // the D outside each penalty area
 }
 export type ArrowStyle = (a: Arrow) => { color: string; width: number; dash?: string; head?: boolean }
@@ -43,6 +44,8 @@ type Props = {
   maxDots?: number
   onPhoto?: (d: Dot) => void                     // "Add a photo" on a tapped player (templates that show his face)
   badge?: (n: number, p: Pt) => ReactNode        // how a numbered step is drawn
+  adders?: { t: string; label: string }[]        // buttons that add an unnamed dot of a type (idea templates with no squad)
+  zoneKinds?: { id: string; label: string }[]    // what a drawn zone can be (shown in the zone's menu)
 }
 
 export const defaultBadge = (n: number, p: Pt) => <g><circle cx={p[0]} cy={p[1]} r={13} fill="#14161a" /><text x={p[0]} y={p[1] + 5} textAnchor="middle" fontFamily={INTER} fontWeight={800} fontSize={14} fill="#d8f34a">{n}</text></g>
@@ -217,7 +220,7 @@ export function Pitch(P: Props) {
             </g>
           })}
         </g>
-        {look.border && <rect x={0} y={0} width={P.w} height={P.h} rx={look.radius ?? 4} fill="none" stroke={look.border} strokeWidth={3} />}
+        {look.border && <rect x={0} y={0} width={P.w} height={P.h} rx={look.radius ?? 4} fill="none" stroke={look.border} strokeWidth={look.borderW ?? 3} />}
       </svg>
       {P.over}
       {edit && selected && P.hint !== false && (
@@ -225,6 +228,11 @@ export function Pitch(P: Props) {
           <span>Drag from a player to draw</span>
           <button className={pen === "ball" ? "on" : ""} onClick={() => setPen("ball")}>Ball</button>
           <button className={pen === "run" ? "on" : ""} onClick={() => setPen("run")}>Run</button>
+        </div>
+      )}
+      {edit && selected && P.adders && (
+        <div className="rd-adders" onPointerDown={e => e.stopPropagation()}>
+          {P.adders.map(a => <button key={a.t} onClick={() => change(pd => { if (pd.dots.length < (P.maxDots ?? 11)) pd.dots.push({ id: newId(), t: a.t, x: clampP([R[0] + (R[2] - R[0]) * 0.5, R[1] + (R[3] - R[1]) * 0.5])[0], y: clampP([R[0] + (R[2] - R[0]) * 0.5, R[1] + (R[3] - R[1]) * 0.5])[1] }) })}>{a.label}</button>)}
         </div>
       )}
       {edit && hotDot && (() => { const p = map([hotDot.x, hotDot.y]); return (
@@ -255,6 +263,7 @@ export function Pitch(P: Props) {
           onPointerDown={e => { const st = unmap(local(e)), s = { w: hotZone.w, h: hotZone.h }; drag(e, q => change(pd => { const t = pd.zones.find(v => v.id === hotZone.id); if (t) { t.w = Math.max(3, s.w + (q[0] - st[0]) * (P.vertical ? 1 : 1)); t.h = Math.max(3, s.h + (q[1] - st[1])) } })) }} />
         <Pop x={(a[0] + b[0]) / 2} y={Math.max(a[1], b[1]) + 10} onClose={() => setHot(null)}>
           <input defaultValue={hotZone.label ?? ""} placeholder="Zone label" maxLength={30} onBlur={e => { const v = e.target.value; change(pd => { const t = pd.zones.find(q => q.id === hotZone.id); if (t) t.label = v }) }} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur() }} />
+          {P.zoneKinds && <div className="row">{P.zoneKinds.map(k => <button key={k.id} className={(hotZone.kind ?? P.zoneKinds![0].id) === k.id ? "on" : ""} onClick={() => change(pd => { const t = pd.zones.find(q => q.id === hotZone.id); if (t) t.kind = k.id })}>{k.label}</button>)}</div>}
           <div className="row"><button className="del" onClick={() => { change(pd => { pd.zones = pd.zones.filter(q => q.id !== hotZone.id) }); setHot(null) }}>Delete zone</button></div>
         </Pop></>) })()}
     </div>
@@ -294,6 +303,8 @@ export const PITCH_CSS = `
 .rd-pop button:hover { background: rgba(255,255,255,0.16); }
 .rd-pop button.on { background: #d8f34a; color: #0e0f12; }
 .rd-pop button.del { color: #ff8a80; }
+.rd-adders { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 4px; z-index: 5; }
+.rd-adders button { background: rgba(14,15,18,0.9); color: #d8f34a; border: 0; border-radius: 99px; font: 600 11px ${INTER}; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
 .rd-zh { position: absolute; width: 12px; height: 12px; background: #d8f34a; border: 1px solid #111; border-radius: 3px; cursor: nwse-resize; z-index: 6; }
 .rd-dot .rd-handle { opacity: 0; transition: opacity .12s; cursor: crosshair; }
 .rd-pitch:hover .rd-dot .rd-handle { opacity: .55; }

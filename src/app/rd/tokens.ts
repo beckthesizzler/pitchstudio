@@ -107,6 +107,41 @@ export const PALETTES: Record<string, Pal[]> = {
     P("Night", "#0e0f12", "#ffffff", "#a50044", "#1b1d22", "#1f2026", "#d8f34a", { mut: "#9a9da6", extra: { "--st": "#5fcf72", "--ne": "#e3c04f", "--we": "#ff7f5a", "--lo": "#5ec8d0", "--box": "#1b1d22", "--tick": "#f6c544" } }),
     P("Paper", "#f1eee6", "#16161a", "#a50044", "#e3ddd0", "#e3ddd0", "#a50044", { mut: "#6b675f", extra: { "--st": "#3f9a4c", "--ne": "#c39a1f", "--we": "#d4623a", "--lo": "#3e9ca3", "--box": "#e6e0d3", "--tick": "#a50044" } }),
   ],
+  matrixP: [
+    P("Blush and lime", "#f8e6ee", "#131318", "#a50044", "#1d4ed8", "#2f6e3e", "#d9f24c", { mut: "#5a4a52", card: "#ffffff", extra: { "--head": "#131318", "--q1": "#80b1e6", "--q1i": "#14161a", "--q2": "#a50044", "--q2i": "#ffffff", "--q3": "#dad2c7", "--q3i": "#1a1a1a", "--q4": "#d9f24c", "--q4i": "#14161a", "--pd": "#a50044" } }),
+    P("Night", "#0f1013", "#f4f2ec", "#ff4d7d", "#5b8cff", "#173a26", "#d9f24c", { mut: "rgba(255,255,255,0.62)", card: "rgba(255,255,255,0.07)", extra: { "--head": "#ffffff", "--q1": "#2a4e8f", "--q1i": "#ffffff", "--q2": "#a50044", "--q2i": "#ffffff", "--q3": "#272a31", "--q3i": "#e9e6df", "--q4": "#cfe94a", "--q4i": "#14161a", "--pd": "#a50044" } }),
+    P("Paper blue", "#eef2fb", "#14161a", "#1d4ed8", "#a50044", "#2f6e3e", "#f6d27a", { mut: "#5b6070", card: "#ffffff", extra: { "--head": "#14161a", "--q1": "#1d4ed8", "--q1i": "#ffffff", "--q2": "#6b0f2e", "--q2i": "#ffffff", "--q3": "#dfe5f2", "--q3i": "#14161a", "--q4": "#f6d27a", "--q4i": "#14161a", "--pd": "#1d4ed8" } }),
+  ],
+  matrixB: [
+    P("Cream and garnet", "#faf5ee", "#2b2326", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a", { mut: "#6f666b", extra: { "--head": "#3b0b18", "--hot": "#f4e1e1", "--kick": "#a50044" } }),
+    P("Blueprint", "#0f2a5c", "#ffffff", "#ff8aa8", "#ffffff", "#173a78", "#edbb00", { mut: "rgba(255,255,255,0.7)", extra: { "--head": "#ffffff", "--hot": "rgba(255,255,255,0.1)", "--kick": "#ff8aa8" } }),
+    P("Night", "#121318", "#f1eee6", "#ff4d7d", "#8fb4ff", "#173a26", "#d8f34a", { mut: "rgba(255,255,255,0.62)", extra: { "--head": "#ffffff", "--hot": "rgba(224,36,94,0.16)", "--kick": "#ff4d7d" } }),
+  ],
+  iconGrid: [
+    P("Highlighter", "#ffffff", "#17171a", "#a50044", "#1d4ed8", "#2f6e3e", "#edbb00", { mut: "#666666", extra: { "--bd": "#1b1b1b", "--c1": "#fde5d0", "--c2": "#fbd9d9", "--c3": "#fdf3c4", "--c4": "#f8d8ec", "--cs": "rgba(255,255,255,0.5)" } }),
+    P("Kraft", "#efe4d0", "#2a2118", "#a50044", "#1f3a6e", "#2f6e3e", "#edbb00", { mut: "#6b5e4a", extra: { "--bd": "#2a2118", "--c1": "#f6d9b8", "--c2": "#f1c7bd", "--c3": "#f4e3a6", "--c4": "#e8cbd7", "--cs": "rgba(255,255,255,0.35)" } }),
+    P("Night marker", "#14161a", "#f4f2ec", "#ff4d7d", "#8fb4ff", "#173a26", "#f6c544", { mut: "rgba(255,255,255,0.62)", extra: { "--bd": "#f4f2ec", "--c1": "#3a2a24", "--c2": "#3b2429", "--c3": "#38341f", "--c4": "#37243a", "--cs": "rgba(255,255,255,0.05)" } }),
+  ],
+  venn: [
+    P("Soft", "#f7f6f3", "#1d1d1f", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a", { mut: "#5d5b57", card: "#ffffff", extra: { "--c1": "rgba(120,140,235,0.38)", "--c2": "rgba(250,215,80,0.46)", "--c3": "rgba(240,120,140,0.34)", "--t1": "#1f2d6e", "--t2": "#6b5600", "--t3": "#7a1230", "--pb": "#14161a" } }),
+    P("Paper garnet", "#f1eee6", "#16161a", "#a50044", "#1d4ed8", "#2f6e3e", "#edbb00", { mut: "#5d5b57", card: "#fffaf0", extra: { "--c1": "rgba(29,78,216,0.3)", "--c2": "rgba(237,187,0,0.42)", "--c3": "rgba(165,0,68,0.3)", "--t1": "#173a9a", "--t2": "#8a6a00", "--t3": "#a50044", "--pb": "#16161a" } }),
+    P("Night", "#101114", "#f4f2ec", "#ff4d7d", "#8fb4ff", "#173a26", "#d8f34a", { mut: "rgba(255,255,255,0.62)", card: "rgba(255,255,255,0.06)", extra: { "--c1": "rgba(91,140,255,0.34)", "--c2": "rgba(246,197,68,0.3)", "--c3": "rgba(224,36,94,0.34)", "--t1": "#8fb4ff", "--t2": "#f6c544", "--t3": "#ff6f98", "--pb": "#f4f2ec" } }),
+  ],
+  articleS: [
+    P("White and garnet", "#ffffff", "#222222", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a", { mut: "#6f6f6f", extra: { "--body": "#555555", "--box": "#f1efe9" } }),
+    P("Cream", "#f7f2e8", "#2a2622", "#a50044", "#1f3a6e", "#2f6e3e", "#d8f34a", { mut: "#6f685c", extra: { "--body": "#5a544a", "--box": "#ebe3d3" } }),
+    P("Night", "#121318", "#f4f2ec", "#ff4d7d", "#8fb4ff", "#173a26", "#d8f34a", { mut: "rgba(255,255,255,0.58)", extra: { "--body": "#b9b6ae", "--box": "#1d1f26" } }),
+  ],
+  articleC: [
+    P("White and garnet", "#ffffff", "#222222", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a", { mut: "#7a7a7a", extra: { "--body": "#555555", "--box": "#d7d9d0" } }),
+    P("Cream", "#f7f2e8", "#2a2622", "#a50044", "#1f3a6e", "#2f6e3e", "#d8f34a", { mut: "#6f685c", extra: { "--body": "#5a544a", "--box": "#e3dac6" } }),
+    P("Night", "#121318", "#f4f2ec", "#ff4d7d", "#8fb4ff", "#173a26", "#d8f34a", { mut: "rgba(255,255,255,0.58)", extra: { "--body": "#b9b6ae", "--box": "#23252d" } }),
+  ],
+  zones: [
+    P("Chalk", "#f1ede4", "#131318", "#a50044", "#1d4ed8", "#2f6b45", "#d8f34a", { mut: "#5c5a54", extra: { "--strong": "#d8f34a", "--strongf": "rgba(216,243,74,0.42)", "--sl": "#5c8a00", "--open": "#ff6a4d", "--openf": "rgba(255,106,77,0.28)", "--ol": "#d9452a", "--box": "#e4ddcf", "--rule": "rgba(0,0,0,0.12)", "--pbd": "#245238" } }),
+    P("Night", "#101214", "#f4f2ec", "#ff4d7d", "#8fb4ff", "#1f4a31", "#d8f34a", { mut: "rgba(255,255,255,0.6)", extra: { "--strong": "#d8f34a", "--strongf": "rgba(216,243,74,0.34)", "--sl": "#b6e03a", "--open": "#ff7a5c", "--openf": "rgba(255,122,92,0.26)", "--ol": "#ff8a6e", "--box": "#1c1f23", "--rule": "rgba(255,255,255,0.12)", "--pbd": "#2f6b45" } }),
+    P("Paper", "#fafaf7", "#1b1b1f", "#a50044", "#1d4ed8", "#3f7f56", "#d8f34a", { mut: "#6a675f", extra: { "--strong": "#c4e82a", "--strongf": "rgba(196,232,42,0.45)", "--sl": "#5c8a00", "--open": "#f2552e", "--openf": "rgba(242,85,46,0.24)", "--ol": "#d9452a", "--box": "#ece7da", "--rule": "rgba(0,0,0,0.12)", "--pbd": "#2f6044" } }),
+  ],
   withWithout: [
     P("Cream and grass", "#f4eee3", "#1b1b1f", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a", { extra: { "--off": "#7d7d7d" } }),
     P("Floodlit", "#0e0f12", "#f4f2ec", "#e0245e", "#5b8cff", "#173a26", "#d8f34a", { extra: { "--off": "#3a3c44" } }),

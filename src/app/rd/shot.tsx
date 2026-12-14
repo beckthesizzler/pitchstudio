@@ -23,7 +23,7 @@ export function StandIn({ w, h, men }: { w: number; h: number; men: Row[] }) {
         <ellipse cx={390 * s} cy={150 * s} rx={125 * s} ry={38 * s} />
       </g>
       {men.map((m, i) => {
-        const x = Number(m.x) * w, y = Number(m.y) * h, sc = (0.75 + Number(m.y) * 0.5) * s
+        const x = Number(m.x) * w, y = Number(m.y) * h, sc = (0.75 + Number(m.y) * 0.5) * s * 1.7
         const kit = m.t === "a" ? "#a50044" : "#9fd0f2"
         return <g key={i} transform={`translate(${x},${y}) scale(${sc})`}>
           <ellipse cx={0} cy={0} rx={11} ry={3.5} fill="rgba(0,0,0,0.28)" />
@@ -37,8 +37,8 @@ export function StandIn({ w, h, men }: { w: number; h: number; men: Row[] }) {
 
 const tagDot = (d: Dot, p: Pt): ReactNode => (
   <g>
-    <ellipse cx={p[0]} cy={p[1]} rx={22} ry={7} fill="none" stroke="#d8f34a" strokeWidth={3} />
-    {d.name && <text x={p[0]} y={p[1] - 38} textAnchor="middle" fontFamily={INTER} fontWeight={800} fontSize={19} fill="#fff" style={{ paintOrder: "stroke", stroke: "#111", strokeWidth: 4, strokeLinejoin: "round" }}>{d.name.toUpperCase()}</text>}
+    <ellipse cx={p[0]} cy={p[1]} rx={27} ry={9} fill="none" stroke="#d8f34a" strokeWidth={3.5} />
+    {d.name && <text x={p[0]} y={p[1] - 42} textAnchor="middle" fontFamily={INTER} fontWeight={800} fontSize={23} fill="#fff" style={{ paintOrder: "stroke", stroke: "#111", strokeWidth: 5, strokeLinejoin: "round" }}>{d.name.toUpperCase()}</text>}
   </g>
 )
 
@@ -51,7 +51,7 @@ export function GameShot({ k, w, h, n, radius = 4 }: { k: string; w: number; h: 
       <PicSpot k={k} w={w} h={h} radius={radius} stand={<StandIn w={w} h={h} men={men} />} />
       <div className="ov">
         <Pitch k={`${k}tags`} w={w} h={h} look={{ turf: "transparent", stripes: 0, marks: false, radius }} dot={tagDot} addType="tag" hint={false}
-          arrow={() => ({ color: "#d8f34a", width: 3, dash: "7 6", head: true })} />
+          arrow={a => ({ color: "#d8f34a", width: 3, dash: a.kind === "ball" ? "7 6" : undefined, head: true })} />
       </div>
       <T k={`${k}bug`} className="bug" single q="HOME v AWAY" glue={false} />
       <span className="chip">GAME SHOT {n}</span>

@@ -9,5 +9,11 @@ import { PHASE_CSS } from "../phase"
 import { COMPARED_CSS } from "./compared"
 import { TOP_CSS } from "./top"
 import { PW_CSS } from "./phaseWheel"
+import { IDEA_CSS } from "./idea"
+import { MATRIX_CSS } from "./matrix"
+import { ICON_CSS } from "./iconGrid"
+import { VENN_CSS } from "./venn"
+import { ARTICLE_CSS } from "./article"
+import { ZONES_CSS } from "./zones"
 
-export const TPL_CSS = GR_CSS + MICRO_CSS + JOURNAL_CSS + TWO_CSS + SHOT_CSS + PLAYER_CSS + PA_CSS + PHASE_CSS + COMPARED_CSS + TOP_CSS + PW_CSS
+export const TPL_CSS = GR_CSS + MICRO_CSS + JOURNAL_CSS + TWO_CSS + SHOT_CSS + PLAYER_CSS + PA_CSS + PHASE_CSS + COMPARED_CSS + TOP_CSS + PW_CSS + IDEA_CSS + MATRIX_CSS + ICON_CSS + VENN_CSS + ARTICLE_CSS + ZONES_CSS

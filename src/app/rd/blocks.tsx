@@ -48,7 +48,7 @@ export function Blk({ id, label, children, className, style, as: Tag = "div", no
   return (
     <Tag ref={ref as never} data-blk={id} className={`rd-blk${sel ? " sel" : ""}${className ? " " + className : ""}`}
       style={{ ...style, ...(off[0] || off[1] ? { transform: `translate(${off[0]}px, ${off[1]}px)` } : null) }}
-      onPointerDownCapture={P.edit ? () => { if (P.sel !== id) P.select(id); P.guide(id) } : undefined}>
+      onPointerDownCapture={P.edit ? e => { if ((e.target as HTMLElement).closest?.(".ip-pill")) return; if (P.sel !== id) P.select(id); P.guide(id) } : undefined}>
       {children}
       {sel && (
         <div className="rd-tools" onPointerDown={e => e.stopPropagation()} data-label={label}>

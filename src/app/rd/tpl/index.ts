@@ -9,6 +9,11 @@ import { playerAnalysis } from "./playerAnalysis"
 import { compared } from "./compared"
 import { top } from "./top"
 import { phaseWheel } from "./phaseWheel"
+import { matrix } from "./matrix"
+import { iconGrid } from "./iconGrid"
+import { venn } from "./venn"
+import { article } from "./article"
+import { zones } from "./zones"
 
 /* Every template, by id */
 export const TEMPLATES: Record<string, TplDef> = {
@@ -22,5 +27,10 @@ export const TEMPLATES: Record<string, TplDef> = {
   compared,
   top,
   phaseWheel,
+  matrix,
+  iconGrid,
+  venn,
+  article,
+  zones,
 }
 export const tplOf = (id: TplId) => TEMPLATES[id]
