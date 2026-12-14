@@ -5,6 +5,7 @@ import { downloadShot } from "../analysis/model"
 import { preparePhoto } from "../report/media"
 import { readDoc, type Doc } from "./model"
 import type { BrandLite } from "./ctx"
+import type { SavedBlock } from "./tpl/blank"
 
 /* Report and Design's saving and loading. Pieces are rows in "reports" (the document in data, v: 2). Folders, the bin
    clock and which tips you've seen live in profiles.report_board; your own templates in profiles.report_templates.
@@ -14,7 +15,7 @@ const db = supabase as any
 export type Me = { uid: string; handle: string; brand: BrandLite; club: string | null }
 export type Row = { id: string; title: string; updated_at: string; doc: Doc }
 export type Folder = { id: string; name: string; ids: string[] }
-export type Board = { groups?: Folder[]; tips?: string[] }
+export type Board = { groups?: Folder[]; tips?: string[]; saved?: SavedBlock[] }
 
 export async function me(): Promise<Me | null> {
   const { data: { user } } = await supabase.auth.getUser()

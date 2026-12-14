@@ -4,12 +4,15 @@ import { Editor, pieceTitle } from "./Editor"
 import { Thumb } from "./Thumb"
 import { Library, BIN_DAYS } from "./Library"
 import { Gallery, GALLERY_CSS } from "./Gallery"
+import { StartFrom, MyTemplates, START_CSS } from "./StartFrom"
+import { BLANK_UI_CSS } from "./BlankUi"
 import { PAGE_CSS } from "./page"
 import { EDITOR_CSS, HOME_CSS } from "./studioCss"
 import { TEMPLATES } from "./tpl"
 import type { TplDef } from "./tpl/types"
 import { cardFrom } from "./tpl/player"
-import { clone, plain, type Doc, type Door, type Fixture, type Squad, type TplId } from "./model"
+import type { SavedBlock } from "./tpl/blank"
+import { blankDoc, clone, plain, type Doc, type Door, type Fixture, type Squad, type TplId } from "./model"
 import * as store from "./store"
 import { FIXTURES, SQUADS, SHORT_TEAM, squadOf } from "./examples"
 import { DOOR } from "./tokens"
@@ -75,6 +78,7 @@ export default function ReportDesign() {
   const saveBoard = useCallback(async (b: store.Board) => { setBoardState(b); if (me) await store.setBoard(me.uid, b).catch(() => say("Couldn't save that. Check your connection.")) }, [me, say])
 
   const openId = params.get("open"), view = params.get("view"), door = params.get("new") as Door | null
+  const from = (["notes", "board", "shot"] as const).find(k => params.get("from") === k) ?? null
   const live: Live[] = useMemo(() => (rows ?? []).filter(r => !r.doc.binnedAt).map(r => ({ ...r, title: pieceTitle(r.doc) })), [rows])
   const binned = useMemo(() => (rows ?? []).filter(r => r.doc.binnedAt), [rows])
 
@@ -85,6 +89,22 @@ export default function ReportDesign() {
     setRows(r => [{ id, title: pieceTitle(doc), updated_at: new Date().toISOString(), doc }, ...(r ?? [])])
     navigate(`/report?open=${id}`)
   }, [me, navigate, say])
+
+  const saveTemplate = useCallback(async (d: Doc) => {
+    if (!me) return
+    const copy = clone(d); copy.binnedAt = null; copy.meta.myTpl = true; copy.meta.example = false
+    const next = [...mine, copy].slice(-40)
+    await store.setTemplates(me.uid, next).catch(e => { say("Couldn't save your template. Check your connection."); throw e })
+    setMine(next)
+  }, [me, mine, say])
+  const removeTemplate = async (i: number) => {
+    if (!me) return
+    const next = mine.filter((_, j) => j !== i)
+    setMine(next)
+    await store.setTemplates(me.uid, next).catch(() => say("Couldn't remove that. Check your connection."))
+  }
+  const useTemplate = (d: Doc) => { const c = clone(d); c.binnedAt = null; c.meta.myTpl = false; void create(c) }
+  const saved = board.saved ?? []
 
   const toBin = async (ids: string[]) => {
     if (!me) return
@@ -108,7 +128,7 @@ export default function ReportDesign() {
     await saveBoard({ ...board, groups: (board.groups ?? []).map(g => ({ ...g, ids: g.ids.filter(i => !ids.includes(i)) })) })
   }
 
-  const css = <style>{PAGE_CSS + EDITOR_CSS + HOME_CSS + GALLERY_CSS}</style>
+  const css = <style>{PAGE_CSS + EDITOR_CSS + HOME_CSS + GALLERY_CSS + START_CSS + BLANK_UI_CSS}</style>
   if (!me || rows === null) return <div className="rdh">{css}<div className="rdh-loading" /></div>
 
   if (openId) {
@@ -118,6 +138,9 @@ export default function ReportDesign() {
     return <>{css}<Editor key={row.id} me={me} id={row.id} initial={row.doc} squads={squads} tipsSeen={board.tips ?? []}
       onTipSeen={t => void saveBoard({ ...board, tips: [...new Set([...(board.tips ?? []), t])] })}
       onBack={() => { void load(); navigate("/report") }}
+      onSaveTemplate={saveTemplate} savedBlocks={saved}
+      onSaveBlock={sb => void saveBoard({ ...board, saved: [...saved, sb].slice(-40) })}
+      onDeleteSaved={i => void saveBoard({ ...board, saved: saved.filter((_, j) => j !== i) })}
       onMake={d => { const m = TEMPLATES[d.tpl]?.makes; if (m) void create(m.from(d)) }} /></>
   }
 
@@ -126,10 +149,12 @@ export default function ReportDesign() {
       {css}
       <Top me={me} live={live} count={live.length} />
       {view === "templates" ? <Gallery doors={DOORS} me={me} onStart={create} />
+        : view === "mine" ? <MyTemplates me={me} list={mine} onUse={useTemplate} onRemove={i => void removeTemplate(i)} onBack={() => navigate("/report")} />
         : view === "library" || view === "bin"
         ? <Library me={me} live={live} binned={binned} board={board} saveBoard={saveBoard} toBin={toBin} restore={restore} eraseForGood={eraseForGood} bin={view === "bin"} folder={params.get("folder")} q={params.get("q") ?? ""} old={old} say={say} />
         : door ? <Pick door={door} me={me} live={live} onCreate={create} />
         : <Home me={me} live={live} err={err} retry={load} onCreate={create} />}
+      {from && <StartFrom kind={from} me={me} onClose={() => navigate("/report")} onCreate={create} />}
       {toast && <div className="rdh-toast">{toast}</div>}
     </div>
   )
@@ -225,12 +250,13 @@ function Home({ me, live, err, retry, onCreate }: { me: store.Me; live: Live[]; 
       </div>
       <div className="rdh-or">
         <span>OR START FROM</span>
-        <button className="rdh-chip" onClick={() => navigate("/report?new=idea&notes=1")}>Paste your notes</button>
-        <button className="rdh-chip" onClick={() => navigate("/report?new=match&from=board")}>One of my boards</button>
-        <button className="rdh-chip" onClick={() => navigate("/report?new=idea&from=shot")}>A Game Shot</button>
-        <button className="rdh-chip" onClick={() => navigate("/report?view=library&mine=1")}>My templates</button>
+        <button className="rdh-chip" onClick={() => navigate("/report?from=notes")}>Paste your notes</button>
+        <button className="rdh-chip" onClick={() => navigate("/report?from=board")}>One of my boards</button>
+        <button className="rdh-chip" onClick={() => navigate("/report?from=shot")}>A Game Shot</button>
+        <button className="rdh-chip" onClick={() => navigate("/report?view=mine")}>My templates</button>
         <HowItWorks />
       </div>
+      <button className="rdh-blank" onClick={() => onCreate(blankDoc("blank", "x"))}>Blank page</button>
     </div>
   )
 
@@ -275,6 +301,7 @@ function Home({ me, live, err, retry, onCreate }: { me: store.Me; live: Live[]; 
               </div>
             ))}
           </div>
+          <button className="rdh-blank" onClick={() => onCreate(blankDoc("blank", "x"))}>Blank page</button>
         </div>
       </div>
     </div>
@@ -429,6 +456,10 @@ function Pick({ door, me, live, onCreate }: { door: Door; me: store.Me; live: Li
                 <div className="nm">{t.name}<span>{t.mins}</span></div>
               </button>
             ))}
+            {!(door === "idea" && intent) && <button className="tile own" onClick={() => onCreate(blankDoc("blank", "x"))}>
+              <div className="pv"><span className="plus">+</span></div>
+              <div className="nm">Your own<span>your pace</span></div>
+            </button>}
           </div>
         </div>
       </div>

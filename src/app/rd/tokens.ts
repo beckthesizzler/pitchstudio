@@ -127,6 +127,13 @@ export const PALETTES: Record<string, Pal[]> = {
     P("Paper garnet", "#f1eee6", "#16161a", "#a50044", "#1d4ed8", "#2f6e3e", "#edbb00", { mut: "#5d5b57", card: "#fffaf0", extra: { "--c1": "rgba(29,78,216,0.3)", "--c2": "rgba(237,187,0,0.42)", "--c3": "rgba(165,0,68,0.3)", "--t1": "#173a9a", "--t2": "#8a6a00", "--t3": "#a50044", "--pb": "#16161a" } }),
     P("Night", "#101114", "#f4f2ec", "#ff4d7d", "#8fb4ff", "#173a26", "#d8f34a", { mut: "rgba(255,255,255,0.62)", card: "rgba(255,255,255,0.06)", extra: { "--c1": "rgba(91,140,255,0.34)", "--c2": "rgba(246,197,68,0.3)", "--c3": "rgba(224,36,94,0.34)", "--t1": "#8fb4ff", "--t2": "#f6c544", "--t3": "#ff6f98", "--pb": "#f4f2ec" } }),
   ],
+  blank: [
+    P("Cream", "#f3efe6", "#16161a", "#a50044", "#1d4ed8", "#2f6b45", "#e8b21a", { mut: "#6b675f", card: "#ffffff" }),
+    P("Ink", "#0e0f12", "#f4f2ec", "#ff4d7d", "#8fb4ff", "#1f4d33", "#d8f34a"),
+    P("Pitch", "#2f6b45", "#f6f4ec", "#d8f34a", "#ffffff", "#24593a", "#e8b21a", { mut: "rgba(255,255,255,0.7)", card: "rgba(255,255,255,0.1)" }),
+    P("Garnet", "#a50044", "#ffffff", "#d8f34a", "#ffd1e0", "#2f6b45", "#e8b21a", { mut: "rgba(255,255,255,0.72)", card: "rgba(255,255,255,0.12)" }),
+    P("Amber", "#e8b21a", "#16161a", "#7d0034", "#183a8f", "#2f6b45", "#16161a", { mut: "rgba(22,22,26,0.7)", card: "rgba(255,255,255,0.5)" }),
+  ],
   articleS: [
     P("White and garnet", "#ffffff", "#222222", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a", { mut: "#6f6f6f", extra: { "--body": "#555555", "--box": "#f1efe9" } }),
     P("Cream", "#f7f2e8", "#2a2622", "#a50044", "#1f3a6e", "#2f6e3e", "#d8f34a", { mut: "#6f685c", extra: { "--body": "#5a544a", "--box": "#ebe3d3" } }),

@@ -15,5 +15,6 @@ import { ICON_CSS } from "./iconGrid"
 import { VENN_CSS } from "./venn"
 import { ARTICLE_CSS } from "./article"
 import { ZONES_CSS } from "./zones"
+import { BLANK_CSS } from "./blank"
 
-export const TPL_CSS = GR_CSS + MICRO_CSS + JOURNAL_CSS + TWO_CSS + SHOT_CSS + PLAYER_CSS + PA_CSS + PHASE_CSS + COMPARED_CSS + TOP_CSS + PW_CSS + IDEA_CSS + MATRIX_CSS + ICON_CSS + VENN_CSS + ARTICLE_CSS + ZONES_CSS
+export const TPL_CSS = GR_CSS + MICRO_CSS + JOURNAL_CSS + TWO_CSS + SHOT_CSS + PLAYER_CSS + PA_CSS + PHASE_CSS + COMPARED_CSS + TOP_CSS + PW_CSS + IDEA_CSS + MATRIX_CSS + ICON_CSS + VENN_CSS + ARTICLE_CSS + ZONES_CSS + BLANK_CSS

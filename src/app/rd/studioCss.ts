@@ -214,6 +214,7 @@ export const HOME_CSS = `
 .rdp .then { font-size: 16px; font-weight: 700; margin: 0 0 12px; }
 .rdp .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
 .rdp .tile { background: #1a1b1f; border: 2px solid transparent; border-radius: 12px; padding: 12px; cursor: pointer; color: #fff; text-align: left; display: flex; flex-direction: column; gap: 10px; }
+.rdp .tile.own .pv { border: 2px dashed rgba(255,255,255,0.22); background: transparent; box-sizing: border-box; } .rdp .tile.own .plus { font: 300 64px/1 ${INTER}; color: #d8f34a; }
 .rdp .tile:hover, .rdp .tile.on { border-color: #d8f34a; }
 .rdp .tile .pv { height: 200px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 4px; background: #121316; }
 .rdp .tile .nm { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 700; }

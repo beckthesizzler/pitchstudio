@@ -15,6 +15,7 @@ export type PageCtx = {
   pickPic: (key: string) => void          // ask for a Game Shot for a picture spot
   tip: (id: "drag" | "shot" | "post" | "blank") => void
   guide: (key: string) => void            // what the Guide shows (a field or block key)
+  saveBlock?: (id: string) => void        // blank pages: keep a block in "Saved blocks"
 }
 
 const noop = () => {}

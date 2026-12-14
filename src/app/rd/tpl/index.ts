@@ -14,6 +14,7 @@ import { iconGrid } from "./iconGrid"
 import { venn } from "./venn"
 import { article } from "./article"
 import { zones } from "./zones"
+import { blank } from "./blank"
 
 /* Every template, by id */
 export const TEMPLATES: Record<string, TplDef> = {
@@ -32,5 +33,6 @@ export const TEMPLATES: Record<string, TplDef> = {
   venn,
   article,
   zones,
+  blank,
 }
 export const tplOf = (id: TplId) => TEMPLATES[id]

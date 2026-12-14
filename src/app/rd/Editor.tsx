@@ -9,6 +9,9 @@ import { download, downloadPdf, fileName, fitInto, pageCanvas } from "./exporter
 import * as store from "./store"
 import { palVars } from "./tokens"
 import { SHORT_TEAM } from "./examples"
+import { BlockRail, PagePanel } from "./BlankUi"
+import { encodeShare, MAX_LINK } from "./share"
+import { addBlock, blocksOf, dropSaved, liftBlock, newBlockId, removeBlock, SIZES, type Kind, type SavedBlock } from "./tpl/blank"
 
 /* The editor (image 03). The page is the editor: click any text and type, drag players from the squad tray, drop a
    Game Shot into a picture spot. Every block moves (and snaps back into line), resets or deletes. The Guide on the right
@@ -22,8 +25,10 @@ export const TIPS: Record<TipId, { when: string; text: string }> = {
   blank: { when: "FIRST BLANK PAGE", text: "Every block from our 16 templates is in the left rail. Drag one in, then make it yours." },
 }
 
+const blankHead = (doc: Doc) => { const b = blocksOf(doc).find(r => r.kind === "heading"); return b ? plain(doc.f[`${b.id}_t`]) : "" }
 export function pieceTitle(doc: Doc): string {
   const def = TEMPLATES[doc.tpl]
+  if (doc.tpl === "blank") return blankHead(doc) || "Blank page"
   const head = plain(doc.f.head)
   const m = doc.meta.match
   const game = m ? `${SHORT_TEAM(m.home)} ${m.hs != null ? `${m.hs}–${m.as}` : "v"} ${SHORT_TEAM(m.away)}` : doc.meta.subject ?? ""
@@ -32,6 +37,7 @@ export function pieceTitle(doc: Doc): string {
 }
 export function editorTitle(doc: Doc): string {
   const def = TEMPLATES[doc.tpl]
+  if (doc.tpl === "blank") return `${blankHead(doc) || "Untitled"} · Blank page`
   const m = doc.meta.match
   const game = m ? `${SHORT_TEAM(m.home)} ${m.hs != null ? `${m.hs}–${m.as}` : "v"} ${SHORT_TEAM(m.away)}` : doc.meta.subject ?? plain(doc.f.head)
   const nm = def?.nameOf?.(doc) ?? def?.name ?? "Report"
@@ -47,6 +53,9 @@ type Props = {
   onTipSeen: (id: TipId) => void
   onBack: () => void
   onSaveTemplate?: (d: Doc) => Promise<void>
+  savedBlocks?: SavedBlock[]
+  onSaveBlock?: (b: SavedBlock) => void
+  onDeleteSaved?: (i: number) => void
   onMake?: (d: Doc) => void
 }
 
@@ -64,6 +73,8 @@ export function Editor(P: Props) {
   const [scale, setScale] = useState(0.6)
   const [modeOpen, setModeOpen] = useState(false)
   const [pg, setPg] = useState(0)
+  const [note, setNote] = useState("")
+  const isBlank = doc.tpl === "blank"
   const def = TEMPLATES[doc.tpl]
   const pageRef = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLDivElement>(null)
@@ -105,6 +116,7 @@ export function Editor(P: Props) {
       const typing = (e.target as HTMLElement)?.closest?.("[contenteditable], input, textarea")
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo() }
       if (e.key === "Escape" && !typing) { setSel(null); setPost(false); setPicFor(null) }
+      if ((e.key === "Delete" || e.key === "Backspace") && !typing && isBlank && sel && blocksOf(doc).some(r => r.id === sel)) { e.preventDefault(); const id = sel; set(d => removeBlock(d, id)); setSel(null) }
     }
     window.addEventListener("keydown", on)
     return () => window.removeEventListener("keydown", on)
@@ -139,7 +151,8 @@ export function Editor(P: Props) {
   const ctx: PageCtx = useMemo(() => ({
     doc: shown, edit: true, set, sel, select: setSel, handle: P.me.handle, brand: P.me.brand, squads: P.squads,
     pickPic: (k: string) => setPicFor(k), tip: showTip, guide: (k: string) => setGuideKey(k),
-  }), [shown, set, sel, P.me, P.squads, showTip])
+    saveBlock: isBlank && P.onSaveBlock ? (id: string) => { const sb = liftBlock(doc, id); if (sb) { P.onSaveBlock!(sb); setNote("Saved. Find it under Saved blocks."); setTimeout(() => setNote(""), 3200) } } : undefined,
+  }), [shown, set, sel, P.me, P.squads, showTip, isBlank, doc, P.onSaveBlock])
 
   const pals = def.palettes(doc.mode)
   const pal = pals[Math.min(doc.pal, pals.length - 1)]
@@ -157,10 +170,11 @@ export function Editor(P: Props) {
         <b className="title">{editorTitle(doc)}</b>
         <span className={`saved ${saved}`}>{saved === "saved" ? "● Saved" : saved === "saving" ? "● Saving…" : "● Not saved: check your connection"}</span>
         <div className="grow" />
-        <span className="lbl">Look</span>
-        <button className="round" aria-label="Previous palette" onClick={() => set(d => { d.pal = (d.pal - 1 + pals.length) % pals.length })}>−</button>
-        <span className="sw" title={pal.name}>{[pal.acc, pal.bg, pal.pitch].map((c, i) => <i key={i} style={{ background: c }} />)}</span>
-        <button className="round" aria-label="Next palette" onClick={() => set(d => { d.pal = (d.pal + 1) % pals.length })}>+</button>
+        {isBlank && <button className="pill" onClick={undo}>Undo</button>}
+        {!isBlank && <span className="lbl">Look</span>}
+        {!isBlank && <button className="round" aria-label="Previous palette" onClick={() => set(d => { d.pal = (d.pal - 1 + pals.length) % pals.length })}>−</button>}
+        {!isBlank && <span className="sw" title={pal.name}>{[pal.acc, pal.bg, pal.pitch].map((c, i) => <i key={i} style={{ background: c }} />)}</span>}
+        {!isBlank && <button className="round" aria-label="Next palette" onClick={() => set(d => { d.pal = (d.pal + 1) % pals.length })}>+</button>}
         {def.modes && def.modes.length > 1 && (
           <div className="mode">
             <button className="pill" onClick={() => setModeOpen(o => !o)}>Mode: {def.modes.find(m => m.id === doc.mode)?.name ?? def.modes[0].name}</button>
@@ -168,11 +182,14 @@ export function Editor(P: Props) {
           </div>
         )}
         {def.makes && P.onMake && <button className="pill make" onClick={() => P.onMake!(doc)}>{def.makes.label}</button>}
-        {P.onSaveTemplate && <button className="pill" onClick={() => P.onSaveTemplate!(doc)}>Save as my template</button>}
+        {isBlank && P.onSaveTemplate && <button className="pill" onClick={() => { void P.onSaveTemplate!(doc).then(() => { setNote("Saved as your template. Find it under My templates."); setTimeout(() => setNote(""), 3600) }) }}>Save as my template</button>}
         <button className="post" onClick={() => { setSel(null); setPost(true) }}>Post</button>
       </header>
 
       <aside className="rde-left">
+        {isBlank ? <BlockRail saved={P.savedBlocks ?? []} onDeleteSaved={i => P.onDeleteSaved?.(i)}
+          onAdd={k => { const id = newBlockId(); set(d => { addBlock(d, k as Kind, pg, undefined, id) }); setSel(id) }}
+          onAddSaved={sb => { const id = newBlockId(); set(d => { dropSaved(d, sb, pg, id) }); setSel(id) }} /> : <>
         <div className="tabs">
           {(["squad", "shots", "shapes"] as const).map(t => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "squad" ? "Squad" : t === "shots" ? "Game Shots" : "Shapes"}</button>)}
         </div>
@@ -189,6 +206,7 @@ export function Editor(P: Props) {
           })
           setSel(k)
         }} />}
+        </>}
       </aside>
 
       <main className="rde-canvas" ref={area} onPointerDown={e => { if (e.target === e.currentTarget) setSel(null) }}>
@@ -197,10 +215,11 @@ export function Editor(P: Props) {
         </div>
         {nPages > 1 && <nav className="rde-pages" aria-label="Pages">{Array.from({ length: nPages }, (_, i) => <button key={i} className={i === pg ? "on" : ""} onClick={() => { setSel(null); setPg(i) }}><b>{i + 1}</b>{def.pageNames?.[i] ?? `Page ${i + 1}`}</button>)}</nav>}
         {doc.hide.length > 0 && <button className="rde-back" onClick={() => set(d => { d.hide = [] })}>{doc.hide.length} deleted · Bring back</button>}
-        {tip && <div className="rde-tip"><span>{TIPS[tip].text}</span><button onClick={() => setTip(null)}>Got it</button></div>}
+        {tip && !isBlank && <div className="rde-tip"><span>{TIPS[tip].text}</span><button onClick={() => setTip(null)}>Got it</button></div>}
+        {note && <div className="rde-tip"><span>{note}</span></div>}
       </main>
 
-      {guideOpen ? (
+      {isBlank ? <aside className="rde-right"><PagePanel doc={doc} set={set} tip={tip === "blank" ? TIPS.blank.text : null} onTip={() => setTip(null)} /></aside> : guideOpen ? (
         <aside className="rde-right">
           <div className="guide">
             <div className="gh"><span>GUIDE{g ? ` · ${g.title.toUpperCase()}` : ""}</span><button onClick={() => { setGuideOpen(false); try { localStorage.setItem("rd-guide", "0") } catch { /* fine */ } }}>Hide</button></div>
@@ -315,6 +334,8 @@ function PostPanel({ doc, set, page, title, bg, ctx, onClose, onPosted, onFix }:
   const [fmt, setFmt] = useState<"x" | "ig" | "pdf">(def.pages && def.pages(doc) > 1 ? "pdf" : "x")
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
+  const [shareNote, setShareNote] = useState("")
+  const own = doc.tpl === "blank"
   const exportRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const n = def.pages ? def.pages(doc) : 1
@@ -344,7 +365,7 @@ function PostPanel({ doc, set, page, title, bg, ctx, onClose, onPosted, onFix }:
       const el = exportRef.current?.querySelectorAll<HTMLElement>(".rd-page")
       if (!el?.length) throw new Error("no page")
       // X and Instagram: the page is widened to 4:5 on its own paper (edge stripes stay on the edge), nothing cropped
-      const frame = fmt !== "pdf"
+      const frame = fmt !== "pdf" && !own
       const canvases: HTMLCanvasElement[] = []
       for (const e of [...el]) {
         const w0 = e.offsetWidth, h0 = e.offsetHeight
@@ -353,7 +374,7 @@ function PostPanel({ doc, set, page, title, bg, ctx, onClose, onPosted, onFix }:
         e.style.width = w0 + "px"
       }
       if (fmt === "pdf") await downloadPdf(canvases, fileName(title, "pdf"))
-      else canvases.forEach((c, i) => download(fitInto(c, 1080, 1350, bg), fileName(title + (canvases.length > 1 ? ` ${i + 1}` : ""), "png")))
+      else canvases.forEach((c, i) => download(own ? fitInto(c, 1080, Math.round((1080 * c.height) / c.width), bg) : fitInto(c, 1080, 1350, bg), fileName(title + (canvases.length > 1 ? ` ${i + 1}` : ""), "png")))
       onPosted()
     } catch { setErr("The picture didn't render. Try again.") }
     setBusy(false)
@@ -367,14 +388,24 @@ function PostPanel({ doc, set, page, title, bg, ctx, onClose, onPosted, onFix }:
         <ul className="check">{items.map(i => <li key={i.id} className={i.ok ? "ok" : "no"}><i>{i.ok ? "✓" : "!"}</i><span>{i.text}</span>{!i.ok && <button onClick={() => onFix(i.el, i.at, i.id)}>Fix</button>}</li>)}</ul>
         <h5>Export for</h5>
         <div className="fmts">
-          <button className={fmt === "x" ? "on" : ""} onClick={() => setFmt("x")}>X · 4:5</button>
-          <button className={fmt === "ig" ? "on" : ""} onClick={() => setFmt("ig")}>Instagram</button>
+          <button className={fmt === "x" ? "on" : ""} onClick={() => setFmt("x")}>{own ? `PNG · ${(SIZES[doc.mode] ?? SIZES.x).name}` : "X · 4:5"}</button>
+          {!own && <button className={fmt === "ig" ? "on" : ""} onClick={() => setFmt("ig")}>Instagram</button>}
           <button className={fmt === "pdf" ? "on" : ""} onClick={() => setFmt("pdf")}>PDF</button>
         </div>
         <label className="mw"><input type="checkbox" checked={doc.meta.madeWith !== false} onChange={e => set(d => { d.meta.madeWith = e.target.checked })} /> Small “made with PitchStudio” line</label>
         {err && <p className="err">{err}</p>}
         <button className="go" disabled={busy} onClick={go}>{busy ? "Making your picture…" : allOk ? "Post" : "Post anyway"}</button>
-        <p className="note">{fmt === "pdf" ? `PDF · ${pages} page${pages > 1 ? "s" : ""} in one file` : "PNG · 1080 × 1350, the whole page on its own background"}</p>
+        <p className="note">{fmt === "pdf" ? `PDF · ${pages} page${pages > 1 ? "s" : ""} in one file` : own ? `PNG · 1080 × ${(SIZES[doc.mode] ?? SIZES.x).h}${pages > 1 ? `, one picture per slide (${pages})` : ""}` : "PNG · 1080 × 1350, the whole page on its own background"}</p>
+        <button className="share" onClick={async () => {
+          try {
+            const t = await encodeShare(doc, ctx.handle, ctx.brand)
+            const url = `${location.origin}/r#${t}`
+            if (url.length > MAX_LINK) { setShareNote("This page is too big to carry in a link. Post it as a picture or PDF instead."); return }
+            await navigator.clipboard.writeText(url)
+            setShareNote("Link copied. Pictures stay private, so their spots show empty for whoever opens it.")
+          } catch { setShareNote("Couldn't copy the link. Try again.") }
+        }}>Share link + Remix</button>
+        {shareNote && <p className="note sn">{shareNote}</p>}
       </div>
     </div>
     {/* the pages that get exported sit outside the modal, so none of its styles reach them */}
