@@ -82,6 +82,31 @@ export const PALETTES: Record<string, Pal[]> = {
     P("Floodlit", "#0e0f12", "#ffffff", "#e0245e", "#5b8cff", "#173a26", "#f6c544"),
     P("Tactics paper", "#fafaf7", "#1f3a6e", "#a50044", "#1f3a6e", "#e8e0cf", "#edbb00"),
   ],
+  playerReport: [
+    P("Paper", "#f1eee6", "#14161a", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a"),
+    P("Paper blue", "#eef2fb", "#14161a", "#1d4ed8", "#a50044", "#2f6e3e", "#edbb00"),
+    P("Ink", "#14161a", "#f1eee6", "#f6d27a", "#e0245e", "#173a26", "#d8f34a", { card: "rgba(255,255,255,0.06)" }),
+  ],
+  playerCard: [
+    P("Paper", "#f1eee6", "#14161a", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a"),
+    P("Paper blue", "#eef2fb", "#14161a", "#1d4ed8", "#a50044", "#2f6e3e", "#edbb00"),
+    P("Ink", "#14161a", "#f1eee6", "#1b1c22", "#e0245e", "#173a26", "#d8f34a"),
+  ],
+  playerAnalysis: [
+    P("Garnet", "#a50044", "#ffffff", "#6b0f2e", "#f6d27a", "#6b0f2e", "#f6d27a", { mut: "rgba(255,255,255,0.72)", extra: { "--hot": "#f6d27a" } }),
+    P("Blau", "#1d4ed8", "#ffffff", "#0f2a7a", "#edbb00", "#0f2a7a", "#edbb00", { mut: "rgba(255,255,255,0.72)", extra: { "--hot": "#edbb00" } }),
+    P("Black kit", "#0e0f12", "#ffffff", "#1b1c22", "#e0245e", "#1b1c22", "#f6d27a", { mut: "rgba(255,255,255,0.66)", extra: { "--hot": "#f6d27a" } }),
+  ],
+  top: [
+    P("Night", "#0e0f12", "#ffffff", "#a50044", "#1f2026", "#2c2e36", "#d8f34a", { extra: { "--first": "#f0b400", "--firstsh": "#6b0f2e", "--kick": "#d8f34a", "--pack": "rgba(255,255,255,0.16)", "--packn": "#d6d6d6", "--packr": "#8b8f99" } }),
+    P("Garnet", "#a50044", "#ffffff", "#0e0f12", "#6b0f2e", "#82163a", "#f6d27a", { extra: { "--first": "#d8f34a", "--firstsh": "#000000", "--kick": "#f6d27a", "--pack": "rgba(255,255,255,0.28)", "--packn": "#ffffff", "--packr": "#f3c6d6" } }),
+    P("Cream", "#f1eee6", "#14161a", "#a50044", "#14161a", "#2c2e36", "#d8f34a", { extra: { "--first": "#f0b400", "--firstsh": "#6b0f2e", "--kick": "#a50044", "--pack": "rgba(0,0,0,0.16)", "--packn": "#14161a", "--packr": "#8b867c" } }),
+  ],
+  phaseWheel: [
+    P("Slate", "#2b3033", "#ffffff", "#a50044", "#353b3e", "#3a4144", "#d8f34a", { mut: "#a9b0b3", extra: { "--st": "#66bb6a", "--ne": "#ccb055", "--we": "#e07b55", "--lo": "#5fb6b8", "--box": "#3a4144", "--tick": "#f6c544" } }),
+    P("Night", "#0e0f12", "#ffffff", "#a50044", "#1b1d22", "#1f2026", "#d8f34a", { mut: "#9a9da6", extra: { "--st": "#5fcf72", "--ne": "#e3c04f", "--we": "#ff7f5a", "--lo": "#5ec8d0", "--box": "#1b1d22", "--tick": "#f6c544" } }),
+    P("Paper", "#f1eee6", "#16161a", "#a50044", "#e3ddd0", "#e3ddd0", "#a50044", { mut: "#6b675f", extra: { "--st": "#3f9a4c", "--ne": "#c39a1f", "--we": "#d4623a", "--lo": "#3e9ca3", "--box": "#e6e0d3", "--tick": "#a50044" } }),
+  ],
   withWithout: [
     P("Cream and grass", "#f4eee3", "#1b1b1f", "#a50044", "#1d4ed8", "#2f6e3e", "#d8f34a", { extra: { "--off": "#7d7d7d" } }),
     P("Floodlit", "#0e0f12", "#f4f2ec", "#e0245e", "#5b8cff", "#173a26", "#d8f34a", { extra: { "--off": "#3a3c44" } }),

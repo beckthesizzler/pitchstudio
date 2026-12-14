@@ -27,13 +27,15 @@ export function pieceTitle(doc: Doc): string {
   const head = plain(doc.f.head)
   const m = doc.meta.match
   const game = m ? `${SHORT_TEAM(m.home)} ${m.hs != null ? `${m.hs}–${m.as}` : "v"} ${SHORT_TEAM(m.away)}` : doc.meta.subject ?? ""
-  return head || (game ? `${game} · ${def?.name ?? "Report"}` : def?.name ?? "Report")
+  const nm = def?.nameOf?.(doc) ?? def?.name ?? "Report"
+  return head || (game ? `${game} · ${nm}` : nm)
 }
 export function editorTitle(doc: Doc): string {
   const def = TEMPLATES[doc.tpl]
   const m = doc.meta.match
   const game = m ? `${SHORT_TEAM(m.home)} ${m.hs != null ? `${m.hs}–${m.as}` : "v"} ${SHORT_TEAM(m.away)}` : doc.meta.subject ?? plain(doc.f.head)
-  return game ? `${game} · ${def?.name}` : def?.name ?? "Report"
+  const nm = def?.nameOf?.(doc) ?? def?.name ?? "Report"
+  return game ? `${game} · ${nm}` : nm
 }
 
 type Props = {
@@ -45,6 +47,7 @@ type Props = {
   onTipSeen: (id: TipId) => void
   onBack: () => void
   onSaveTemplate?: (d: Doc) => Promise<void>
+  onMake?: (d: Doc) => void
 }
 
 export function Editor(P: Props) {
@@ -60,6 +63,7 @@ export function Editor(P: Props) {
   const [tip, setTip] = useState<TipId | null>(null)
   const [scale, setScale] = useState(0.6)
   const [modeOpen, setModeOpen] = useState(false)
+  const [pg, setPg] = useState(0)
   const def = TEMPLATES[doc.tpl]
   const pageRef = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLDivElement>(null)
@@ -84,12 +88,16 @@ export function Editor(P: Props) {
 
   // autosave
   const first = useRef(true)
+  const pending = useRef<Doc | null>(null)
   useEffect(() => {
     if (first.current) { first.current = false; return }
     setSaved("saving")
-    const t = setTimeout(() => { store.saveDoc(P.me.uid, P.id, pieceTitle(doc), doc).then(() => setSaved("saved")).catch(() => setSaved("error")) }, 700)
+    pending.current = doc
+    const t = setTimeout(() => { pending.current = null; store.saveDoc(P.me.uid, P.id, pieceTitle(doc), doc).then(() => setSaved("saved")).catch(() => setSaved("error")) }, 700)
     return () => clearTimeout(t)
   }, [doc]) // eslint-disable-line react-hooks/exhaustive-deps
+  // leaving the editor never drops the last few keystrokes
+  useEffect(() => () => { const d = pending.current; if (d) { pending.current = null; void store.saveDoc(P.me.uid, P.id, pieceTitle(d), d).catch(() => {}) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // keys: undo, redo, delete a selected block, escape
   useEffect(() => {
@@ -108,7 +116,7 @@ export function Editor(P: Props) {
       const a = area.current, pg = pageRef.current?.firstElementChild as HTMLElement | null
       if (!a || !pg) return
       const w = pg.offsetWidth, h = pg.offsetHeight
-      setScale(Math.min(1, (a.clientWidth - 64) / w, (a.clientHeight - 56) / h))
+      setScale(Math.min(1, (a.clientWidth - 64) / w, (a.clientHeight - (a.querySelector(".rde-pages") ? 120 : 56)) / h))
     }
     fit()
     const ro = new ResizeObserver(fit)
@@ -116,7 +124,7 @@ export function Editor(P: Props) {
     const pg = pageRef.current?.firstElementChild
     if (pg) ro.observe(pg)
     return () => ro.disconnect()
-  }, [doc.tpl, doc.mode, guideOpen])
+  }, [doc.tpl, doc.mode, guideOpen, pg])
 
   const showTip = useCallback((id: TipId) => {
     if (tipsSeen.current.has(id)) return
@@ -126,10 +134,12 @@ export function Editor(P: Props) {
   }, [P])
   useEffect(() => { if (doc.tpl === "blank") showTip("blank") }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const nPages = def.pages ? def.pages(doc) : 1
+  const shown = useMemo(() => nPages > 1 ? { ...doc, f: { ...doc.f, _page: String(pg) } } : doc, [doc, pg, nPages])
   const ctx: PageCtx = useMemo(() => ({
-    doc, edit: true, set, sel, select: setSel, handle: P.me.handle, brand: P.me.brand, squads: P.squads,
+    doc: shown, edit: true, set, sel, select: setSel, handle: P.me.handle, brand: P.me.brand, squads: P.squads,
     pickPic: (k: string) => setPicFor(k), tip: showTip, guide: (k: string) => setGuideKey(k),
-  }), [doc, set, sel, P.me, P.squads, showTip])
+  }), [shown, set, sel, P.me, P.squads, showTip])
 
   const pals = def.palettes(doc.mode)
   const pal = pals[Math.min(doc.pal, pals.length - 1)]
@@ -157,6 +167,7 @@ export function Editor(P: Props) {
             {modeOpen && <div className="menu">{def.modes.map(m => <button key={m.id} className={m.id === doc.mode ? "on" : ""} onClick={() => { set(d => { d.mode = m.id; d.pal = 0 }); setModeOpen(false) }}>{m.name}</button>)}</div>}
           </div>
         )}
+        {def.makes && P.onMake && <button className="pill make" onClick={() => P.onMake!(doc)}>{def.makes.label}</button>}
         {P.onSaveTemplate && <button className="pill" onClick={() => P.onSaveTemplate!(doc)}>Save as my template</button>}
         <button className="post" onClick={() => { setSel(null); setPost(true) }}>Post</button>
       </header>
@@ -184,6 +195,7 @@ export function Editor(P: Props) {
         <div className="rde-pagewrap" ref={pageRef} style={{ transform: `scale(${scale})` }}>
           <Page ctx={ctx} />
         </div>
+        {nPages > 1 && <nav className="rde-pages" aria-label="Pages">{Array.from({ length: nPages }, (_, i) => <button key={i} className={i === pg ? "on" : ""} onClick={() => { setSel(null); setPg(i) }}><b>{i + 1}</b>{def.pageNames?.[i] ?? `Page ${i + 1}`}</button>)}</nav>}
         {doc.hide.length > 0 && <button className="rde-back" onClick={() => set(d => { d.hide = [] })}>{doc.hide.length} deleted · Bring back</button>}
         {tip && <div className="rde-tip"><span>{TIPS[tip].text}</span><button onClick={() => setTip(null)}>Got it</button></div>}
       </main>
@@ -207,7 +219,7 @@ export function Editor(P: Props) {
       ) : <button className="rde-guidetab" onClick={() => { setGuideOpen(true); try { localStorage.setItem("rd-guide", "1") } catch { /* fine */ } }}>Guide</button>}
 
       {post && <PostPanel doc={doc} set={set} page={() => pageRef.current?.firstElementChild as HTMLElement | null} title={pieceTitle(doc)} bg={pal.bg} ctx={ctx}
-        onClose={() => setPost(false)} onPosted={() => showTip("post")} onFix={el => { setPost(false); setTimeout(() => { el?.scrollIntoView({ block: "center" }); (el?.closest("[data-blk]") as HTMLElement | null)?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); el?.focus() }, 50) }} />}
+        onClose={() => setPost(false)} onPosted={() => showTip("post")} onFix={(el, at, id) => { setPost(false); if (at !== undefined && at !== pg) { setPg(at); setTimeout(() => { const pgEl = pageRef.current?.firstElementChild as HTMLElement | null; const it = pgEl ? readyCheck(pgEl, doc, def).find(x => !x.ok && x.id === id) : undefined; const e2 = it?.el; e2?.scrollIntoView({ block: "center" }); (e2?.closest("[data-blk]") as HTMLElement | null)?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); e2?.focus() }, 120); return } setTimeout(() => { el?.scrollIntoView({ block: "center" }); (el?.closest("[data-blk]") as HTMLElement | null)?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); el?.focus() }, 50) }} />}
       {picFor && <PicPicker uid={P.me.uid} docId={P.id} onClose={() => setPicFor(null)} onPick={src => {
         const k = picFor
         setPicFor(null)
@@ -297,14 +309,33 @@ function PicPicker({ uid, docId, onPick, onClose }: { uid: string; docId: string
 }
 
 /* ── Post: ready check, then export ── */
-function PostPanel({ doc, set, page, title, bg, ctx, onClose, onPosted, onFix }: { doc: Doc; set: (fn: (d: Doc) => void) => void; page: () => HTMLElement | null; title: string; bg: string; ctx: PageCtx; onClose: () => void; onPosted: () => void; onFix: (el?: HTMLElement | null) => void }) {
+function PostPanel({ doc, set, page, title, bg, ctx, onClose, onPosted, onFix }: { doc: Doc; set: (fn: (d: Doc) => void) => void; page: () => HTMLElement | null; title: string; bg: string; ctx: PageCtx; onClose: () => void; onPosted: () => void; onFix: (el?: HTMLElement | null, page?: number, id?: string) => void }) {
   const def = TEMPLATES[doc.tpl]
-  const [items, setItems] = useState<CheckItem[]>([])
+  const [items, setItems] = useState<(CheckItem & { at?: number })[]>([])
   const [fmt, setFmt] = useState<"x" | "ig" | "pdf">(def.pages && def.pages(doc) > 1 ? "pdf" : "x")
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
   const exportRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { const el = page(); if (el) setItems(readyCheck(el, doc, def)) }, [doc]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const n = def.pages ? def.pages(doc) : 1
+    if (n <= 1) { const el = page(); if (el) setItems(readyCheck(el, doc, def)); return }
+    // more than one page: check every page (the offscreen copies), and say which page needs the fix
+    const t = setTimeout(() => {
+      const all = [...(exportRef.current?.querySelectorAll<HTMLElement>(".rd-page") ?? [])].map(e => readyCheck(e, doc, def))
+      if (!all.length) return
+      setItems(all[0].map((first, j) => {
+        let bad = all.findIndex(r => !r[j].ok)
+        if (bad < 0) return first
+        // the source line is one field: point at the page that holds it
+        if (first.id === "source" && def.source) { const at = [...(exportRef.current?.querySelectorAll<HTMLElement>(".rd-page") ?? [])].findIndex(e => e.querySelector(`[data-f="${def.source}"]`)); if (at >= 0) bad = at }
+        const r = all[bad][j]
+        const asks = first.id === "questions" ? all.reduce((s, x) => s + (Number(x[j].text.match(/^\d+/)?.[0]) || 0), 0) : 0
+        const text = first.id === "questions" ? `${asks} block${asks === 1 ? "" : "s"} still show${asks === 1 ? "s" : ""} the question` : r.text
+        return { ...r, text: `${text} · page ${bad + 1}`, at: bad }
+      }))
+    }, 80)
+    return () => clearTimeout(t)
+  }, [doc]) // eslint-disable-line react-hooks/exhaustive-deps
   const allOk = items.every(i => i.ok)
   const go = async () => {
     setBusy(true); setErr("")
@@ -329,11 +360,11 @@ function PostPanel({ doc, set, page, title, bg, ctx, onClose, onPosted, onFix }:
   }
   const exportCtx: PageCtx = { ...ctx, edit: false, sel: null }
   const pages = def.pages ? def.pages(doc) : 1
-  return (
+  return (<>
     <div className="rde-modal" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="box post">
         <div className="bh"><b>Ready to post</b><button onClick={onClose}>Close</button></div>
-        <ul className="check">{items.map(i => <li key={i.id} className={i.ok ? "ok" : "no"}><i>{i.ok ? "✓" : "!"}</i><span>{i.text}</span>{!i.ok && <button onClick={() => onFix(i.el)}>Fix</button>}</li>)}</ul>
+        <ul className="check">{items.map(i => <li key={i.id} className={i.ok ? "ok" : "no"}><i>{i.ok ? "✓" : "!"}</i><span>{i.text}</span>{!i.ok && <button onClick={() => onFix(i.el, i.at, i.id)}>Fix</button>}</li>)}</ul>
         <h5>Export for</h5>
         <div className="fmts">
           <button className={fmt === "x" ? "on" : ""} onClick={() => setFmt("x")}>X · 4:5</button>
@@ -345,11 +376,12 @@ function PostPanel({ doc, set, page, title, bg, ctx, onClose, onPosted, onFix }:
         <button className="go" disabled={busy} onClick={go}>{busy ? "Making your picture…" : allOk ? "Post" : "Post anyway"}</button>
         <p className="note">{fmt === "pdf" ? `PDF · ${pages} page${pages > 1 ? "s" : ""} in one file` : "PNG · 1080 × 1350, the whole page on its own background"}</p>
       </div>
-      <div ref={exportRef} className="rde-offscreen" aria-hidden>
-        {Array.from({ length: pages }, (_, i) => <Page key={i} ctx={{ ...exportCtx, doc: pages > 1 ? { ...doc, f: { ...doc.f, _page: String(i) } } : doc }} exporting />)}
-      </div>
     </div>
-  )
+    {/* the pages that get exported sit outside the modal, so none of its styles reach them */}
+    <div ref={exportRef} className="rde-offscreen" aria-hidden>
+      {Array.from({ length: pages }, (_, i) => <Page key={i} ctx={{ ...exportCtx, doc: pages > 1 ? { ...doc, f: { ...doc.f, _page: String(i) } } : doc }} exporting />)}
+    </div>
+  </>)
 }
 
 export const brandVars = (b: BrandLite) => ({ "--brand": b.color })

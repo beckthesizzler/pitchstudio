@@ -39,7 +39,7 @@ export function readyCheck(page: HTMLElement, doc: Doc, def: TplDef): CheckItem[
     const { lines, last } = lastLine(el)
     return lines > 1 && last <= 2
   })
-  const asks = [...page.querySelectorAll<HTMLElement>(".rd-t.is-empty")].filter(el => el.dataset.q)
+  const asks = [...page.querySelectorAll<HTMLElement>(".rd-t.is-empty")].filter(el => el.dataset.ask)
   const src = def.source ? plain(doc.f[def.source]) : "x"
   return [
     { id: "fit", ok: !tooLong, text: tooLong ? "A headline is too long for one line" : "Every headline fits on one line", el: tooLong },

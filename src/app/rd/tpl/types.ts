@@ -13,6 +13,8 @@ export type TplDef = {
   id: TplId
   door: "match" | "player" | "idea" | "none"
   name: string
+  /** the piece's name when it depends on the mode (Top 5 or Top 10) */
+  nameOf?: (d: Doc) => string
   mins: string
   blurb?: string
   modes?: { id: string; name: string }[]
@@ -26,5 +28,9 @@ export type TplDef = {
   fit?: string[]                // headlines that must stay on one line
   source?: string               // the field holding the source line
   pages?: (d: Doc) => number
+  /** names for the page tabs in the editor */
+  pageNames?: string[]
+  /** a one-click companion made from this piece (Player Report → Player Card) */
+  makes?: { tpl: string; label: string; from: (d: Doc) => Doc }
 }
 export type { Door }

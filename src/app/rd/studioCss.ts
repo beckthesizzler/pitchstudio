@@ -56,6 +56,14 @@ export const EDITOR_CSS = `
 .rde-left .shapes button:hover { background: #2f3037; }
 .rde-canvas { position: relative; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; padding-top: 40px; }
 .rde-pagewrap { transform-origin: top center; box-shadow: 0 18px 50px rgba(0,0,0,0.45); }
+.rde-pages { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; background: #1a1b20; border: 1px solid #2a2b31; border-radius: 99px; z-index: 5; }
+.rde-pages button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: #a9abb3; font: 600 13px Inter, system-ui, sans-serif; padding: 7px 14px 7px 8px; border-radius: 99px; cursor: pointer; white-space: nowrap; }
+.rde-pages button b { width: 20px; height: 20px; border-radius: 50%; background: #2a2b31; color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.rde-pages button:hover { color: #fff; }
+.rde-pages button.on { background: #f4f4f1; color: #111216; }
+.rde-pages button.on b { background: #111216; color: #d8f34a; }
+.rde-pages ~ .rde-back { bottom: 70px; }
+.rde-top .pill.make { background: #2d2e35; border-color: #d8f34a; color: #d8f34a; }
 .rde-back { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: #24252b; color: #fff; border: 0; border-radius: 99px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .rde-tip { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; z-index: 40; }
 .rde-tip span { background: #d8f34a; color: #0e0f12; font-size: 14px; font-weight: 600; padding: 11px 15px; border-radius: 10px; max-width: 360px; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
@@ -119,6 +127,9 @@ export const HOME_CSS = `
 .rdh-search .drop .all { display: block; width: 100%; background: none; border: 0; border-top: 1px solid rgba(255,255,255,0.08); color: #d8f34a; font-size: 13px; font-weight: 600; padding: 10px 8px 6px; text-align: left; cursor: pointer; margin-top: 4px; }
 .rdh-search .drop .none { font-size: 13px; color: #8b8c94; padding: 10px; }
 .rdh-lib { height: 42px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: #fff; font: 600 15px ${INTER}; padding: 0 16px; cursor: pointer; }
+.rdh-subrow { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
+.rdh-alltpl { background: none; border: 0; color: #d8f34a; font: 600 15px ${INTER}; cursor: pointer; padding: 0; white-space: nowrap; }
+.rdh-alltpl:hover { text-decoration: underline; text-underline-offset: 3px; }
 .rdh-lib span { color: #8b8c94; font-weight: 500; margin-left: 6px; }
 .rdh-av { width: 40px; height: 40px; border-radius: 50%; background: #a50044; color: #fff; font: 800 14px ${INTER}; display: inline-flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
 .rdh-wrap { max-width: 1420px; margin: 0 auto; padding: 0 44px 0 64px; box-sizing: border-box; }
@@ -151,7 +162,8 @@ export const HOME_CSS = `
 .rdh-card .st span { overflow: hidden; text-overflow: ellipsis; }
 .rdh-card .ty { font: 500 11px ${MONO}; letter-spacing: 1.4px; color: #d8f34a; padding: 12px 10px 0; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rdh-card .ago { font-size: 13px; color: #9a9ba3; padding: 4px 10px 12px; }
-.rdh-start { font: 500 13px ${MONO}; letter-spacing: 2.6px; color: #9a9ba3; margin: 0 0 14px; }
+.rdh-start { font: 500 13px ${MONO}; letter-spacing: 2.6px; color: #9a9ba3; margin: 0 0 14px; display: flex; justify-content: space-between; align-items: baseline; }
+.rdh-start .rdh-alltpl { font: 600 14px ${INTER}; letter-spacing: 0; }
 .rdh-doors { display: flex; flex-direction: column; gap: 12px; }
 .rdh-door { position: relative; box-sizing: border-box; height: 206px; border-radius: 18px; overflow: hidden; cursor: pointer; border: 0; text-align: left; padding: 22px 26px; color: #fff; }
 .rdh-door h3 { font: 800 50px/1 ${COND}; margin: 0; letter-spacing: 0.4px; }

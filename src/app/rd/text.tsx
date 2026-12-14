@@ -63,6 +63,7 @@ export function show(html: string, glue = true): string {
 type TProps = {
   k: string                     // the field's key in the document
   q?: string                    // the question an unwritten field shows
+  optional?: boolean            // an empty optional field is not flagged by the ready check
   as?: ElementType
   className?: string
   style?: CSSProperties
@@ -73,7 +74,7 @@ type TProps = {
   onDone?: (text: string) => void
 }
 
-export function T({ k, q = "", as: Tag = "div", className, style, single, fit, glue = true, value, onDone }: TProps) {
+export function T({ k, q = "", as: Tag = "div", className, style, single, fit, glue = true, value, onDone, optional }: TProps) {
   const P = usePage()
   const ref = useRef<HTMLElement>(null)
   const html = value ?? P.doc.f[k] ?? ""
@@ -97,6 +98,7 @@ export function T({ k, q = "", as: Tag = "div", className, style, single, fit, g
       data-f={k}
       data-single={single || undefined}
       data-q={P.edit ? q : ""}
+      data-ask={q && !optional ? "1" : undefined}
       contentEditable={editable || undefined}
       suppressContentEditableWarning
       spellCheck={false}

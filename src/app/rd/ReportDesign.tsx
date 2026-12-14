@@ -3,10 +3,12 @@ import { useNavigate, useSearchParams } from "react-router"
 import { Editor, pieceTitle } from "./Editor"
 import { Thumb } from "./Thumb"
 import { Library, BIN_DAYS } from "./Library"
+import { Gallery, GALLERY_CSS } from "./Gallery"
 import { PAGE_CSS } from "./page"
 import { EDITOR_CSS, HOME_CSS } from "./studioCss"
 import { TEMPLATES } from "./tpl"
 import type { TplDef } from "./tpl/types"
+import { cardFrom } from "./tpl/player"
 import { clone, plain, type Doc, type Door, type Fixture, type Squad, type TplId } from "./model"
 import * as store from "./store"
 import { FIXTURES, SQUADS, SHORT_TEAM, squadOf } from "./examples"
@@ -106,7 +108,7 @@ export default function ReportDesign() {
     await saveBoard({ ...board, groups: (board.groups ?? []).map(g => ({ ...g, ids: g.ids.filter(i => !ids.includes(i)) })) })
   }
 
-  const css = <style>{PAGE_CSS + EDITOR_CSS + HOME_CSS}</style>
+  const css = <style>{PAGE_CSS + EDITOR_CSS + HOME_CSS + GALLERY_CSS}</style>
   if (!me || rows === null) return <div className="rdh">{css}<div className="rdh-loading" /></div>
 
   if (openId) {
@@ -115,14 +117,16 @@ export default function ReportDesign() {
     const squads = squadsFor(row.doc)
     return <>{css}<Editor key={row.id} me={me} id={row.id} initial={row.doc} squads={squads} tipsSeen={board.tips ?? []}
       onTipSeen={t => void saveBoard({ ...board, tips: [...new Set([...(board.tips ?? []), t])] })}
-      onBack={() => { void load(); navigate("/report") }} /></>
+      onBack={() => { void load(); navigate("/report") }}
+      onMake={d => { const m = TEMPLATES[d.tpl]?.makes; if (m) void create(m.from(d)) }} /></>
   }
 
   return (
     <div className="rdh">
       {css}
       <Top me={me} live={live} count={live.length} />
-      {view === "library" || view === "bin"
+      {view === "templates" ? <Gallery doors={DOORS} me={me} onStart={create} />
+        : view === "library" || view === "bin"
         ? <Library me={me} live={live} binned={binned} board={board} saveBoard={saveBoard} toBin={toBin} restore={restore} eraseForGood={eraseForGood} bin={view === "bin"} folder={params.get("folder")} q={params.get("q") ?? ""} old={old} say={say} />
         : door ? <Pick door={door} me={me} live={live} onCreate={create} />
         : <Home me={me} live={live} err={err} retry={load} onCreate={create} />}
@@ -176,6 +180,7 @@ function Top({ me, live, count }: { me: store.Me; live: Live[]; count: number })
           </div>
         )}
       </div>
+      <button className="rdh-lib" onClick={() => navigate("/report?view=templates")}>All templates</button>
       <button className="rdh-lib" onClick={() => navigate("/report?view=library")}>Library<span>{count}</span></button>
       <button className="rdh-av" style={{ background: me.brand.color }} onClick={() => navigate("/profile")} aria-label="Your Creator Profile">{me.brand.initial}</button>
     </header>
@@ -206,7 +211,7 @@ function Home({ me, live, err, retry, onCreate }: { me: store.Me; live: Live[]; 
     <div className="rdh-wrap">
       <div className="rdh-date">{today()}</div>
       <h1 className="rdh-hi">WELCOME, {me.handle.toUpperCase()}</h1>
-      <p className="rdh-sub">Pick what you want to make. Each one opens on a finished example you change.</p>
+      <div className="rdh-subrow"><p className="rdh-sub">Pick what you want to make. Each one opens on a finished example you change.</p><button className="rdh-alltpl" onClick={() => navigate("/report?view=templates")}>See all 16 templates →</button></div>
       {err && <p className="rdh-err">Your work didn't load. <button onClick={retry}>Try again</button></p>}
       <div className="rdh-doors3">
         {DOORS.map(d => (
@@ -260,7 +265,7 @@ function Home({ me, live, err, retry, onCreate }: { me: store.Me; live: Live[]; 
           </div>
         </div>
         <div>
-          <div className="rdh-start">START NEW</div>
+          <div className="rdh-start"><span>START NEW</span><button className="rdh-alltpl" onClick={() => navigate("/report?view=templates")}>All templates →</button></div>
           <div className="rdh-doors">
             {DOORS.map(d => (
               <div key={d.id} role="button" tabIndex={0} className={`rdh-door ${d.id}`} style={{ background: d.color, color: d.ink }} onClick={() => navigate(`/report?new=${d.id}`)} onKeyDown={e => { if (e.key === "Enter") navigate(`/report?new=${d.id}`) }}>
@@ -380,6 +385,8 @@ function Pick({ door, me, live, onCreate }: { door: Door; me: store.Me; live: Li
       if (real && usS) d.meta.squads = [usS, themS].filter(Boolean) as Squad[]
       onCreate(d); return
     }
+    // the Player Card is made from his latest Player Report when there is one
+    if (t.id === "playerCard" && player) { const rep = live.find(r => r.doc.tpl === "playerReport" && norm(r.doc.meta.subject ?? "") === norm(player.name)); if (rep) { onCreate(cardFrom(rep.doc)); return } }
     if (door === "player" && player && def.pick) { const d = def.pick({ player, issue }, t.mode ?? ""); d.meta.subject = player.name; onCreate(d); return }
     const d = def.example(t.mode ?? "")
     onCreate(d)
